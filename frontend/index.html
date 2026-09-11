@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mahiru Assistant — Asisten Pengingat & To-Do List</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            mahiru: {
+              50: '#fff1f2',
+              100: '#ffe4e6',
+              200: '#fecdd3',
+              300: '#fda4af',
+              400: '#fb7185',
+              500: '#f43f5e',
+              600: '#e11d48',
+              700: '#be123c',
+              gold: '#f5b971',
+              amber: '#d97736',
+              cream: '#fff4f2',
+              card: '#221920',
+              surface: '#2b1f28',
+              border: 'rgba(251, 113, 133, 0.18)',
+              bg: '#161115'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons & Canvas Confetti -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #161115;
+      color: #FFF4F2;
+      -webkit-tap-highlight-color: transparent;
+      background-image: 
+        radial-gradient(ellipse at 50% 0%, rgba(251, 113, 133, 0.12) 0%, transparent 65%),
+        radial-gradient(ellipse at 100% 100%, rgba(245, 185, 113, 0.08) 0%, transparent 50%);
+      background-attachment: fixed;
+    }
+    .jp-font {
+      font-family: 'Zen Maru Gothic', sans-serif;
+    }
+    .glass-panel {
+      background: rgba(34, 25, 32, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(251, 113, 133, 0.18);
+    }
+    .glass-card {
+      background: rgba(43, 31, 40, 0.75);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(251, 113, 133, 0.15);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.2);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(251, 113, 133, 0.25);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(251, 113, 133, 0.45);
+    }
+    @keyframes poutPulse {
+      0%, 100% { box-shadow: 0 0 16px rgba(244, 63, 94, 0.3); }
+      50% { box-shadow: 0 0 28px rgba(244, 63, 94, 0.65); }
+    }
+    .pulse-pout {
+      animation: poutPulse 2s infinite;
+    }
+    @keyframes gentleFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .float-gentle {
+      animation: gentleFloat 4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-10 selection:bg-rose-500 selection:text-white">
+
+  <!-- TOP NAVBAR -->
+  <header class="sticky top-0 z-30 glass-panel border-b border-rose-500/20 px-4 lg:px-8 py-3.5 shadow-xl">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      
+      <!-- Brand Logo & Mahiru Avatar -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="sapaMahiru('poke')">
+        <div class="relative">
+          <img src="/static/assets/mahiru_avatar.png" id="navAvatar" alt="Mahiru Shiina" 
+               class="w-11 h-11 rounded-2xl object-cover border-2 border-rose-400/40 shadow-md shadow-rose-500/20 float-gentle" />
+          <span class="absolute -bottom-1 -right-1 text-xs">🌸</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-black text-lg md:text-xl tracking-tight bg-gradient-to-r from-rose-200 via-pink-100 to-amber-200 bg-clip-text text-transparent">
+              Mahiru Assistant
+            </h1>
+            <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
+              天使様 💕
+            </span>
+          </div>
+          <p class="text-xs text-rose-200/60 hidden sm:block">Asisten Pribadi • Pengingat Cerdas WhatsApp & Discord</p>
+        </div>
+      </div>
+
+      <!-- Sync Status Badge & Action Buttons -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        
+        <!-- Local / Tailscale IP Badge -->
+        <div id="syncBadge" onclick="openSyncModal()" class="cursor-pointer group flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/25 transition text-xs">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+          </span>
+          <span class="text-rose-200 font-mono text-[11px] hidden md:inline" id="ipBadgeText">100.89.31.33:8000</span>
+          <span class="text-rose-300 font-medium md:hidden">Tersinkron</span>
+          <i data-lucide="smartphone" class="w-3.5 h-3.5 text-rose-400/70 group-hover:text-rose-200 transition"></i>
+        </div>
+
+        <!-- Settings Button -->
+        <button onclick="openSettingsModal()" class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 text-rose-200 hover:text-white border border-rose-500/25 transition flex items-center gap-1.5 text-xs font-semibold shadow-sm">
+          <i data-lucide="settings" class="w-4 h-4 text-rose-400"></i>
+          <span class="hidden sm:inline">Pengaturan Mahiru</span>
+        </button>
+
+        <!-- New Task Button -->
+        <button onclick="openTaskModal()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white transition flex items-center gap-1.5 text-xs font-bold shadow-lg shadow-rose-500/25 active:scale-95">
+          <i data-lucide="heart" class="w-4 h-4 fill-white/20 stroke-[2.5]"></i>
+          <span>Buat Tugas Baru</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- MAIN WRAPPER -->
+  <main class="max-w-7xl mx-auto px-4 lg:px-8 pt-5 w-full flex-1">
+
+    <!-- MAHIRU COMPANION HERO WIDGET -->
+    <div class="glass-panel p-5 rounded-3xl mb-6 border border-rose-500/25 shadow-2xl relative overflow-hidden">
+      <div class="absolute -right-16 -top-16 w-56 h-56 bg-rose-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -left-16 -bottom-16 w-56 h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="flex flex-col md:flex-row items-center gap-5 relative z-10">
+        
+        <!-- Mahiru Expression Portrait -->
+        <div class="relative shrink-0 cursor-pointer group" onclick="sapaMahiru('poke')" title="Sentuh Mahiru untuk interaksi~">
+          <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-rose-400/50 shadow-xl shadow-rose-900/40 relative">
+            <img id="mahiruExpressionImg" src="/static/assets/mahiru_welcome.jpg" alt="Ekspresi Mahiru"
+                 class="w-full h-full object-cover object-top transition duration-500 group-hover:scale-105" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"></div>
+          </div>
+          <span id="mahiruMoodBadge" class="absolute -bottom-2 -right-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white shadow border border-rose-300/40">
+            🌸 Siap Menemani
+          </span>
+        </div>
+
+        <!-- Mahiru Speech Bubble & Dialog -->
+        <div class="flex-1 text-center md:text-left space-y-2">
+          <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
+            <h2 class="text-sm font-bold text-rose-300 tracking-wide flex items-center gap-1.5">
+              <span>椎名 真昼 • Mahiru Shiina</span>
+              <span class="text-xs text-rose-400/80 jp-font">(お隣の天使様)</span>
+            </h2>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-medium" id="mahiruSubBadge">
+              Asisten Setia Sayang 💕
+            </span>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-black/25 border border-rose-500/20 text-rose-100 text-sm leading-relaxed shadow-inner">
+            <p id="mahiruDialogue" class="font-medium italic">
+              "Halo sayang! Mahiru siap nemenin kamu produktif hari ini. Ada tugas yang perlu Mahiru jagain?"
+            </p>
+          </div>
+
+          <!-- Quick Romantic Interaction Actions -->
+          <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1 text-xs">
+            <button onclick="sapaMahiru('cheer')" class="px-3 py-1 rounded-xl bg-rose-900/40 hover:bg-rose-800/60 border border-rose-400/30 text-rose-200 transition flex items-center gap-1">
+              <span>🌸 Minta Semangat</span>
+            </button>
+            <button onclick="sapaMahiru('praise')" class="px-3 py-1 rounded-xl bg-amber-950/40 hover:bg-amber-900/60 border border-amber-400/30 text-amber-200 transition flex items-center gap-1">
+              <span>✨ Puji Mahiru</span>
+            </button>
+            <button onclick="sapaMahiru('poke')" class="px-3 py-1 rounded-xl bg-pink-950/40 hover:bg-pink-900/60 border border-pink-400/30 text-pink-200 transition flex items-center gap-1">
+              <span>🙈 Coel Mahiru</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Summary Stats Strip -->
+        <div class="grid grid-cols-2 gap-2.5 w-full md:w-auto shrink-0 pt-2 md:pt-0">
+          <div class="glass-card p-3 rounded-2xl text-center border-l-4 border-l-rose-500 min-w-[110px]">
+            <span class="text-[11px] text-rose-300/80 font-medium">Belum Beres</span>
+            <div class="text-xl font-extrabold text-white mt-0.5" id="statPending">0</div>
+          </div>
+          <div class="glass-card p-3 rounded-2xl text-center border-l-4 border-l-amber-500 min-w-[110px]">
+            <span class="text-[11px] text-amber-300/80 font-medium">Mepet / Hari-H</span>
+            <div class="text-xl font-extrabold text-amber-300 mt-0.5" id="statUrgent">0</div>
+          </div>
+          <div class="glass-card p-3 rounded-2xl text-center border-l-4 border-l-emerald-500 min-w-[110px]">
+            <span class="text-[11px] text-emerald-300/80 font-medium">Selesai</span>
+            <div class="text-xl font-extrabold text-emerald-300 mt-0.5" id="statCompleted">0</div>
+          </div>
+          <div class="glass-card p-3 rounded-2xl text-center border-l-4 border-l-rose-700 min-w-[110px]">
+            <span class="text-[11px] text-rose-400/80 font-medium">Terlewat</span>
+            <div class="text-xl font-extrabold text-rose-400 mt-0.5" id="statOverdue">0</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- MAIN VIEW TOGGLE TABS -->
+    <div class="flex items-center justify-center gap-2 sm:gap-3 mb-6">
+      <button id="navTabTasks" onclick="switchView('tasks')" class="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold text-xs sm:text-sm shadow-lg shadow-rose-600/30 transition active:scale-95">
+        <i data-lucide="check-square" class="w-4 h-4"></i>
+        <span>Daftar Tugas</span>
+      </button>
+      <button id="navTabChat" onclick="switchView('chat')" class="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-black/40 hover:bg-rose-900/40 text-rose-200 border border-rose-500/25 font-bold text-xs sm:text-sm transition active:scale-95">
+        <i data-lucide="message-circle" class="w-4 h-4 text-pink-400"></i>
+        <span>Teman Curhat & Suara Mahiru</span>
+        <span class="relative flex h-2 w-2">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-pink-500"></span>
+        </span>
+      </button>
+    </div>
+
+    <!-- TASKS VIEW -->
+    <div id="tasksView">
+      <!-- FILTER & SEARCH CONTROLS -->
+      <div class="glass-panel p-4 rounded-3xl mb-6 space-y-3.5 border border-rose-500/20 shadow-lg">
+      
+      <!-- Search & Status Filter -->
+      <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        
+        <!-- Search bar -->
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-rose-300/60 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="searchInput" oninput="debounceFetch()" placeholder="Cari tugas sayang, keperluan, atau catatan..." 
+            class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-black/30 border border-rose-500/20 text-sm text-rose-50 placeholder-rose-300/40 focus:outline-none focus:border-rose-400 transition" />
+        </div>
+
+        <!-- Status Filter Pill -->
+        <div class="flex bg-black/30 p-1 rounded-2xl border border-rose-500/20 self-start md:self-auto text-xs font-medium">
+          <button onclick="setStatusFilter('Semua')" id="tabStatusSemua" class="px-3.5 py-1.5 rounded-xl transition text-white bg-rose-600 font-bold shadow">
+            Semua
+          </button>
+          <button onclick="setStatusFilter('pending')" id="tabStatusPending" class="px-3.5 py-1.5 rounded-xl text-rose-300/70 hover:text-white transition">
+            Belum Selesai
+          </button>
+          <button onclick="setStatusFilter('completed')" id="tabStatusCompleted" class="px-3.5 py-1.5 rounded-xl text-rose-300/70 hover:text-white transition">
+            Selesai
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Theme & Priority Filter Chips -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-rose-500/10">
+        
+        <!-- Theme Scrollable Chips -->
+        <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll py-1 max-w-full" id="themeChipsContainer">
+          <span class="text-xs font-semibold text-rose-300/70 shrink-0 mr-1 flex items-center gap-1">
+            <i data-lucide="tag" class="w-3.5 h-3.5"></i> Tema:
+          </span>
+          <button onclick="setThemeFilter('Semua')" id="chipThemeSemua" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-rose-500/30 text-rose-200 border border-rose-400/40 shrink-0 transition">
+            Semua
+          </button>
+          <button onclick="setThemeFilter('Kuliah')" id="chipThemeKuliah" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
+            🎓 Kuliah
+          </button>
+          <button onclick="setThemeFilter('Skripsi')" id="chipThemeSkripsi" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
+            📚 Skripsi
+          </button>
+          <button onclick="setThemeFilter('Pribadi')" id="chipThemePribadi" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
+            💌 Pribadi
+          </button>
+          <button onclick="setThemeFilter('Pekerjaan')" id="chipThemePekerjaan" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
+            💼 Pekerjaan
+          </button>
+          <button onclick="setThemeFilter('Project')" id="chipThemeProject" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
+            💻 Project
+          </button>
+          <button onclick="setThemeFilter('Rumah')" id="chipThemeRumah" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
+            🏡 Rumah
+          </button>
+        </div>
+
+        <!-- Priority Filter Dropdown -->
+        <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+          <span class="text-xs text-rose-300/70">Urgensi:</span>
+          <select id="priorityFilterSelect" onchange="fetchTasks()" class="text-xs bg-black/40 border border-rose-500/25 rounded-xl px-2.5 py-1 text-rose-200 focus:outline-none focus:border-rose-400">
+            <option value="0">Semua Urgensi</option>
+            <option value="4">🔴 P4 - Darurat</option>
+            <option value="3">🟠 P3 - Penting</option>
+            <option value="2">🟡 P2 - Sedang</option>
+            <option value="1">🌸 P1 - Santai</option>
+          </select>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- TASK LIST SECTION -->
+    <div class="space-y-4 mb-10">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold tracking-wide uppercase text-rose-300/80 flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
+          <span>Daftar Tugas Sayang</span>
+          <span class="text-xs font-normal normal-case text-rose-300/50" id="taskCountSubtitle">(0 tugas)</span>
+        </h2>
+        
+        <!-- Live Polling Indicator -->
+        <div class="flex items-center gap-1.5 text-[11px] text-rose-300/60">
+          <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
+          <span>Mahiru Standby</span>
+        </div>
+      </div>
+
+      <!-- TASK CARDS CONTAINER -->
+      <div id="tasksGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Generated via JS -->
+      </div>
+
+      <!-- EMPTY STATE -->
+      <div id="emptyState" class="hidden py-16 text-center space-y-3 glass-panel rounded-3xl border border-rose-500/20">
+        <img src="/static/assets/mahiru_cheerful.jpg" alt="Mahiru Joyful" class="w-24 h-24 rounded-2xl mx-auto object-cover border-2 border-rose-400/40 shadow-xl" />
+        <h3 class="text-lg font-bold text-rose-100">Belum Ada Tugas yang Tercatat</h3>
+        <p class="text-xs text-rose-300/70 max-w-sm mx-auto">
+          Wah santai banget sayang! Klik tombol "Buat Tugas Baru" di atas kalau ada yang mau Mahiru ingatkan ya~ 💕
+        </p>
+        <button onclick="openTaskModal()" class="mt-2 px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white text-xs font-bold shadow-md shadow-rose-500/25">
+          + Buat Tugas Sekarang
+        </button>
+      </div>
+
+    </div>
+    </div>
+    <!-- END TASKS VIEW -->
+
+    <!-- CHAT & VOICE VIEW -->
+    <div id="chatView" class="hidden space-y-4 mb-10">
+      <div class="glass-panel p-4 sm:p-6 rounded-3xl border border-rose-500/25 shadow-2xl flex flex-col h-[650px] max-h-[82vh]">
+        <!-- Chat Header -->
+        <div class="flex items-center justify-between pb-3.5 border-b border-rose-500/20 shrink-0">
+          <div class="flex items-center gap-3">
+            <div class="relative">
+              <img id="chatAvatar" src="/static/assets/mahiru_welcome.jpg" alt="Mahiru" class="w-12 h-12 rounded-2xl object-cover border-2 border-rose-400/50 shadow-md">
+              <span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-slate-900 animate-pulse"></span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="font-bold text-sm sm:text-base text-rose-100">Mahiru Shiina</h3>
+                <span id="chatMoodBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/30">🌸 Siap Menemani</span>
+              </div>
+              <p class="text-[11px] sm:text-xs text-rose-300/60">Teman curhat & asisten kendali laptop pintar</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <!-- Autoplay Voice Toggle -->
+            <label class="flex items-center gap-1.5 cursor-pointer text-xs text-rose-300/80 bg-black/30 px-3 py-1.5 rounded-xl border border-rose-500/20 hover:border-rose-500/40 transition">
+              <input type="checkbox" id="toggleAutoplayAudio" checked class="accent-rose-500 rounded">
+              <span class="hidden sm:inline font-medium">Suara Mahiru</span>
+              <i data-lucide="volume-2" class="w-3.5 h-3.5 text-rose-400"></i>
+            </label>
+            <!-- Clear Chat Button -->
+            <button onclick="clearChatHistory()" title="Bersihkan Obrolan" class="p-2 rounded-xl bg-black/30 hover:bg-rose-900/50 text-rose-300 hover:text-white border border-rose-500/20 transition text-xs">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Chat Messages Container -->
+        <div id="chatMessages" class="flex-1 overflow-y-auto custom-scroll py-4 space-y-3.5 pr-1">
+          <div class="flex items-start gap-2.5 max-w-[88%] sm:max-w-[78%]">
+            <img src="/static/assets/mahiru_avatar.png" class="w-8 h-8 rounded-xl object-cover shrink-0 mt-0.5 border border-rose-400/40">
+            <div class="p-3.5 rounded-2xl bg-black/40 border border-rose-500/20 text-xs sm:text-sm text-rose-50 leading-relaxed shadow">
+              Halo sayang! Mahiru ada di sini untuk mendengarkan kamu. Mau curhat lelahnya hari ini, ngobrol santai, atau minta tolong matiin/kunci laptop dan catat tugas? Kamu bisa bicara langsung lewat mic atau ketik ya sayang~ 💕
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Chat Suggestions -->
+        <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll py-2 border-t border-rose-500/10 text-xs shrink-0">
+          <button type="button" onclick="sendQuickChat('Matiin laptopku dong sayang')" class="px-3 py-1 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/20 text-rose-200 shrink-0 transition">
+            💤 Matiin laptop dong sayang
+          </button>
+          <button type="button" onclick="sendQuickChat('Aku capek banget hari ini...')" class="px-3 py-1 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/20 text-rose-200 shrink-0 transition">
+            🥺 Aku capek banget hari ini
+          </button>
+          <button type="button" onclick="sendQuickChat('Kunci layar laptopnya ya sayang')" class="px-3 py-1 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/20 text-rose-200 shrink-0 transition">
+            🔒 Kunci layar laptop
+          </button>
+          <button type="button" onclick="sendQuickChat('Ada tugas apa saja yang belum selesai?')" class="px-3 py-1 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/20 text-rose-200 shrink-0 transition">
+            📝 Cek tugas aktif
+          </button>
+        </div>
+
+        <!-- Recording Banner (Hidden by default) -->
+        <div id="recordingBanner" class="hidden items-center justify-between p-2.5 mb-2 rounded-2xl bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs animate-pulse shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+            <span class="font-semibold text-rose-200">Sedang mendengarkan suara kamu...</span>
+          </div>
+          <span class="text-[11px] text-rose-300">Klik tombol mic lagi untuk kirim suara</span>
+        </div>
+
+        <!-- Chat Input Bar -->
+        <form onsubmit="handleChatSubmit(event)" class="flex items-center gap-2 pt-2 border-t border-rose-500/20 shrink-0">
+          <input type="text" id="chatTextInput" placeholder="Curhat, bicara, atau beri perintah bebas ke Mahiru..."
+            class="flex-1 px-4 py-2.5 rounded-2xl bg-black/40 border border-rose-500/25 text-xs sm:text-sm text-rose-50 placeholder-rose-300/40 focus:outline-none focus:border-rose-400 transition" />
+          
+          <!-- Voice Button (Mic) -->
+          <button type="button" id="btnVoiceRecord" onclick="toggleVoiceRecording()" title="Bicara dengan Mahiru"
+            class="p-2.5 rounded-2xl bg-rose-900/50 hover:bg-rose-800 text-rose-200 border border-rose-500/30 transition active:scale-95 shadow">
+            <i data-lucide="mic" id="iconMic" class="w-4 h-4 text-rose-300"></i>
+          </button>
+
+          <!-- Send Button -->
+          <button type="submit" id="btnSendChat"
+            class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white font-bold text-xs sm:text-sm transition flex items-center gap-1.5 shadow-lg shadow-rose-500/30 active:scale-95">
+            <span>Kirim</span>
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+    <!-- END CHAT VIEW -->
+
+  </main>
+
+  <!-- MODAL: BUAT / EDIT TASK -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-lg rounded-3xl p-6 border border-rose-500/30 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
+      
+      <div class="flex items-center justify-between border-b border-rose-500/20 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🌸</span>
+          <h3 class="text-base font-bold text-white" id="taskModalTitle">Tambah Tugas Baru untuk Sayang</h3>
+        </div>
+        <button onclick="closeTaskModal()" class="p-1 rounded-lg text-rose-300/60 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="taskForm" onsubmit="handleTaskSubmit(event)" class="space-y-3.5 text-xs">
+        <input type="hidden" id="formTaskId" value="" />
+
+        <!-- Judul Tugas -->
+        <div>
+          <label class="block font-semibold text-rose-200 mb-1">Judul Tugas / Deadline <span class="text-rose-400">*</span></label>
+          <input type="text" id="formTitle" required placeholder="Contoh: Kumpulkan Laporan Akhir Praktikum"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-rose-500/25 text-white placeholder-rose-300/40 text-sm focus:outline-none focus:border-rose-400 transition" />
+        </div>
+
+        <!-- Keperluan / Deskripsi Singkat -->
+        <div>
+          <label class="block font-semibold text-rose-200 mb-1">Keperluan / Penjelasan Singkat</label>
+          <input type="text" id="formKeperluan" placeholder="Contoh: Syarat UTS Mata Kuliah Jaringan"
+            class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white placeholder-rose-300/40 text-sm focus:outline-none focus:border-rose-400 transition" />
+        </div>
+
+        <!-- Grid: Tema & Prioritas -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-rose-200 mb-1">Tema / Kategori</label>
+            <select id="formTheme" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-sm focus:outline-none focus:border-rose-400">
+              <option value="Kuliah">🎓 Kuliah</option>
+              <option value="Skripsi">📚 Skripsi</option>
+              <option value="Pribadi">💌 Pribadi</option>
+              <option value="Pekerjaan">💼 Pekerjaan</option>
+              <option value="Project">💻 Project</option>
+              <option value="Rumah">🏡 Rumah</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-rose-200 mb-1">Tingkat Urgensi</label>
+            <select id="formPriority" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-sm focus:outline-none focus:border-rose-400">
+              <option value="2">🟡 P2 - Sedang</option>
+              <option value="1">🌸 P1 - Santai</option>
+              <option value="3">🟠 P3 - Penting</option>
+              <option value="4">🔴 P4 - DARURAT / MEPET</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Deadline Batas Waktu -->
+        <div>
+          <label class="block font-semibold text-rose-200 mb-1">Batas Waktu (Tenggat) <span class="text-rose-400">*</span></label>
+          <input type="datetime-local" id="formDueDate" required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-rose-500/25 text-white text-sm focus:outline-none focus:border-rose-400 transition" />
+        </div>
+
+        <!-- Catatan Tambahan -->
+        <div>
+          <label class="block font-semibold text-rose-200 mb-1">Catatan Tambahan (Instruksi/Link/Bahan)</label>
+          <textarea id="formNotes" rows="2" placeholder="Tulis instruksi atau catatan khusus di sini..."
+            class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white placeholder-rose-300/40 text-sm focus:outline-none focus:border-rose-400 transition"></textarea>
+        </div>
+
+        <!-- Checkbox Reminder Channels -->
+        <div class="p-3 rounded-2xl bg-black/25 border border-rose-500/20 space-y-2">
+          <span class="block font-semibold text-rose-200 text-xs">Jalur Pengingat Mahiru:</span>
+          <div class="flex items-center gap-4">
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-rose-100">
+              <input type="checkbox" id="formRemindWa" checked class="rounded border-rose-500 text-rose-600 focus:ring-rose-500 w-4 h-4 bg-gray-900" />
+              <span>📱 WhatsApp Fonnte</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-rose-100">
+              <input type="checkbox" id="formRemindDiscord" checked class="rounded border-rose-500 text-rose-600 focus:ring-rose-500 w-4 h-4 bg-gray-900" />
+              <span>💬 Discord Webhook</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Submit & Cancel -->
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeTaskModal()" class="px-4 py-2 rounded-xl bg-rose-950/40 hover:bg-rose-900/40 text-rose-300 font-semibold transition">
+            Batal
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white font-bold shadow-md shadow-rose-500/30 transition">
+            Simpan Tugas
+          </button>
+        </div>
+
+      </form>
+
+    </div>
+  </div>
+
+  <!-- MODAL: PENGATURAN MAHIRU & NOTIFIKASI -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-lg rounded-3xl p-6 border border-rose-500/30 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
+      
+      <div class="flex items-center justify-between border-b border-rose-500/20 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="heart" class="w-5 h-5 text-rose-400 fill-rose-400/20"></i>
+          <h3 class="text-base font-bold text-white">Pengaturan Asisten & Notifikasi</h3>
+        </div>
+        <button onclick="closeSettingsModal()" class="p-1 rounded-lg text-rose-300/60 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        
+        <!-- Status Gateway Mahiru -->
+        <div class="p-3.5 rounded-2xl bg-rose-950/30 border border-rose-500/25 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-rose-200">Karakter Asisten:</span>
+            <span class="text-xs text-rose-300 font-medium">Mahiru Shiina (Otonari no Tenshi)</span>
+          </div>
+          <p class="text-[11px] text-rose-300/70 leading-relaxed">
+            Mahiru memantau tugasmu secara otomatis. Saat santai ia menyemangati penuh kasih ("sayang"), tapi jika mepet atau terlewat, Mahiru akan ngambek imut dan merajuk agar kamu segera bereskan tugas! 💕
+          </p>
+        </div>
+
+        <!-- WhatsApp Gateway Card -->
+        <div class="p-3.5 rounded-2xl bg-black/30 border border-rose-500/20 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-rose-200 flex items-center gap-1.5">
+              <span>📱 WhatsApp Bot Mahiru</span>
+            </span>
+            <span id="waStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
+              Memeriksa Status...
+            </span>
+          </div>
+
+          <div>
+            <label class="block font-medium text-rose-300/80 mb-1">Nomor HP Sayang (Tujuan Pengingat)</label>
+            <input type="text" id="settingWaPhone" placeholder="081286799319"
+              class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-xs focus:outline-none focus:border-rose-400" />
+          </div>
+
+          <div>
+            <label class="block font-medium text-rose-300/80 mb-1">Metode Koneksi WhatsApp</label>
+            <select id="settingWaProvider" onchange="onWaProviderChange()"
+              class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-xs focus:outline-none focus:border-rose-400">
+              <option value="local">🟢 WhatsApp Web Lokal (Baileys) — Gratis, Tanpa Kuota, VN Masuk Aktif</option>
+              <option value="fonnte">☁️ Fonnte API (Cloud Gateway)</option>
+            </select>
+          </div>
+
+          <!-- Section WA Web Lokal -->
+          <div id="waLocalSection" class="p-3 rounded-2xl bg-rose-950/40 border border-rose-500/30 space-y-2 text-center">
+            <p class="text-[11px] text-rose-200 font-semibold" id="waLocalStatusText">
+              Scan QR di bawah pakai WhatsApp nomor Mahiru (Perangkat Tertaut):
+            </p>
+            <div class="flex justify-center" id="waLocalQrWrapper">
+              <img id="waLocalQrImage" src="/static/assets/wa_bridge_qr.png" alt="Scan QR WA Web Lokal" 
+                   class="w-48 h-48 rounded-xl bg-white p-2 border-2 border-rose-400/50 shadow-lg object-contain" />
+            </div>
+            <div class="flex justify-center gap-2 pt-1">
+              <button type="button" onclick="refreshWaBridgeQr()" class="px-2.5 py-1 rounded-lg bg-rose-600/40 hover:bg-rose-600/60 text-[11px] text-white transition">
+                🔄 Refresh QR
+              </button>
+              <button type="button" onclick="logoutWaBridge()" class="px-2.5 py-1 rounded-lg bg-red-950/60 hover:bg-red-900/60 text-[11px] text-rose-300 border border-rose-500/30 transition">
+                ⚠️ Putus Sesi / Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Section Fonnte Token -->
+          <div id="fonnteTokenSection" class="hidden space-y-2">
+            <label class="block font-medium text-rose-300/80 mb-1">Token Fonnte Perangkat</label>
+            <input type="text" id="settingWaToken" placeholder="3h1y8s7tTsMTHuNhxNuE"
+              class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-xs font-mono focus:outline-none focus:border-rose-400" />
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[10px] text-rose-300/60">Pengingat & Chatbot otomatis aktif</span>
+            <button onclick="testWaNotification()" id="btnTestWa" class="px-3 py-1.5 rounded-xl bg-emerald-700/60 hover:bg-emerald-600/70 border border-emerald-500/30 text-white font-semibold transition flex items-center gap-1">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span>Test Kirim WA</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Discord Webhook -->
+        <div class="p-3.5 rounded-2xl bg-black/30 border border-rose-500/20 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-rose-200 flex items-center gap-1.5">
+              <span>💬 Discord Webhook</span>
+            </span>
+            <span class="text-[10px] text-rose-300/60">Embed Avatar Mahiru</span>
+          </div>
+
+          <div>
+            <label class="block font-medium text-rose-300/80 mb-1">URL Webhook Channel Discord</label>
+            <input type="text" id="settingDiscordUrl" placeholder="https://discord.com/api/webhooks/..."
+              class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-xs font-mono focus:outline-none focus:border-rose-400" />
+          </div>
+
+          <div class="flex justify-end">
+            <button onclick="testDiscordNotification()" id="btnTestDiscord" class="px-3 py-1.5 rounded-xl bg-indigo-700/60 hover:bg-indigo-600/70 border border-indigo-500/30 text-white font-semibold transition flex items-center gap-1">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span>Test Kirim Discord</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Simpan Pengaturan -->
+        <div class="flex justify-end gap-2 pt-2 border-t border-rose-500/20">
+          <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-rose-950/40 text-rose-300 font-semibold">
+            Tutup
+          </button>
+          <button onclick="saveSettingsForm()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-bold shadow-md shadow-rose-500/30">
+            Simpan Pengaturan
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL: SINKRONISASI HP & TAILSCALE -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6 border border-rose-500/30 shadow-2xl space-y-4">
+      
+      <div class="flex items-center justify-between border-b border-rose-500/20 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="smartphone" class="w-5 h-5 text-rose-400"></i>
+          <h3 class="text-base font-bold text-white">Akses Mahiru di HP Kamu</h3>
+        </div>
+        <button onclick="closeSyncModal()" class="p-1 rounded-lg text-rose-300/60 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <p class="text-rose-200/80 leading-relaxed">
+          Kamu bisa buka aplikasi Mahiru Assistant langsung di HP kamu kapan saja:
+        </p>
+
+        <div class="p-3.5 rounded-2xl bg-rose-950/40 border border-rose-500/30 space-y-1.5">
+          <span class="font-bold text-rose-200">A. Lewat Tailscale (Jarak Jauh / Kuota):</span>
+          <p class="font-mono text-xs text-rose-100 break-all select-all bg-black/40 p-2 rounded-xl border border-rose-500/20" id="tailscaleLinkText">
+            http://100.89.31.33:8000
+          </p>
+          <p class="text-[11px] text-rose-300/70">Buka link di atas di Chrome/Safari HP kamu.</p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-black/30 border border-rose-500/20 space-y-1.5">
+          <span class="font-bold text-rose-200">B. Lewat Aplikasi Android (APK):</span>
+          <p class="text-[11px] text-rose-300/80 leading-relaxed">
+            Install file APK <strong class="text-white">MahiruAssistant.apk</strong> yang ada di folder <code class="text-rose-300 bg-black/40 px-1 py-0.5 rounded">apk/</code> langsung ke HP kamu.
+          </p>
+        </div>
+
+        <div class="flex justify-end pt-1">
+          <button onclick="closeSyncModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-bold">
+            Mengerti
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition duration-300 ease-out pointer-events-none">
+    <div class="glass-panel px-4 py-3 rounded-2xl border border-rose-400/40 shadow-2xl flex items-center gap-2.5 text-xs font-semibold text-white" id="toastContent">
+      <i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toastMsg">Tersimpan!</span>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT APP LOGIC -->
+  <script>
+    // Audio Chime Synthesizer using Web Audio API (gentle anime romantic bell chord)
+    function playSweetChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.08);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + i * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.08 + 1.2);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.08);
+          osc.stop(ctx.currentTime + i * 0.08 + 1.3);
+        });
+      } catch (e) {}
+    }
+
+    // Confetti Sakura & Heart
+    function triggerSakuraConfetti() {
+      if (typeof confetti !== 'function') return;
+      confetti({
+        particleCount: 50,
+        spread: 70,
+        origin: { y: 0.65 },
+        colors: ['#f43f5e', '#fb7185', '#fda4af', '#f5b971', '#fff1f2']
+      });
+    }
+
+    // State
+    let currentTheme = "Semua";
+    let currentStatus = "Semua";
+    let currentPriority = 0;
+    let debounceTimer = null;
+
+    // Toast
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById("toast");
+      const toastMsg = document.getElementById("toastMsg");
+      const toastContent = document.getElementById("toastContent");
+      toastMsg.innerText = msg;
+      if (isError) {
+        toastContent.className = "glass-panel px-4 py-3 rounded-2xl border border-rose-600 bg-rose-950/80 shadow-2xl flex items-center gap-2.5 text-xs font-semibold text-white";
+      } else {
+        toastContent.className = "glass-panel px-4 py-3 rounded-2xl border border-rose-400/40 bg-rose-950/60 shadow-2xl flex items-center gap-2.5 text-xs font-semibold text-white";
+      }
+      toast.classList.remove("translate-y-20", "opacity-0");
+      setTimeout(() => {
+        toast.classList.add("translate-y-20", "opacity-0");
+      }, 3200);
+    }
+
+    // Sapa Mahiru Interaction
+    async function sapaMahiru(action = 'cheer') {
+      try {
+        const res = await fetch(`/api/mahiru/interact?action=${action}`);
+        const data = await res.json();
+        const dialogueEl = document.getElementById("mahiruDialogue");
+        dialogueEl.style.opacity = '0';
+        setTimeout(() => {
+          dialogueEl.innerText = `"${data.dialogue}"`;
+          dialogueEl.style.opacity = '1';
+        }, 150);
+        triggerSakuraConfetti();
+        playSweetChime();
+      } catch (e) {
+        showToast("Mahiru sedang tersenyum menatapmu~ 💕");
+      }
+    }
+
+    // Fetch Mahiru Companion Status
+    async function fetchMahiruStatus() {
+      try {
+        const res = await fetch("/api/mahiru/status");
+        if (!res.ok) return;
+        const data = await res.json();
+
+        // Update avatar, expression & badge
+        const expImg = document.getElementById("mahiruExpressionImg");
+        const navAv = document.getElementById("navAvatar");
+        const moodBadge = document.getElementById("mahiruMoodBadge");
+        const dialogue = document.getElementById("mahiruDialogue");
+
+        if (expImg && data.expression_img) expImg.src = data.expression_img;
+        if (navAv && data.avatar_img) navAv.src = data.avatar_img;
+        if (moodBadge && data.badge) moodBadge.innerText = data.badge;
+        if (dialogue && data.dialogue) dialogue.innerText = `"${data.dialogue}"`;
+
+        // Update urgent counts
+        document.getElementById("statPending").innerText = data.pending_count || 0;
+        document.getElementById("statUrgent").innerText = data.urgent_count || 0;
+        document.getElementById("statOverdue").innerText = data.overdue_count || 0;
+
+        // Animate expression container if urgent/pout
+        const portraitBox = expImg.parentElement;
+        if (data.mood === "pouting" || data.mood === "panic" || data.mood === "merajuk") {
+          portraitBox.classList.add("pulse-pout");
+        } else {
+          portraitBox.classList.remove("pulse-pout");
+        }
+      } catch (e) {}
+    }
+
+    // Fetch Tasks
+    async function fetchTasks() {
+      const q = document.getElementById("searchInput").value.trim();
+      const p = document.getElementById("priorityFilterSelect").value;
+      let url = `/api/tasks?theme=${encodeURIComponent(currentTheme)}&status=${encodeURIComponent(currentStatus)}&priority=${p}`;
+
+      try {
+        const res = await fetch(url);
+        const tasks = await res.json();
+
+        // Client side search filter for instant responsiveness
+        let filtered = tasks;
+        if (q) {
+          const lq = q.toLowerCase();
+          filtered = tasks.filter(t => 
+            (t.title && t.title.toLowerCase().includes(lq)) ||
+            (t.keperluan && t.keperluan.toLowerCase().includes(lq)) ||
+            (t.notes && t.notes.toLowerCase().includes(lq))
+          );
+        }
+
+        renderTasks(filtered);
+        fetchStats();
+        fetchMahiruStatus();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function debounceFetch() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(fetchTasks, 250);
+    }
+
+    // Render Tasks
+    function renderTasks(tasks) {
+      const grid = document.getElementById("tasksGrid");
+      const empty = document.getElementById("emptyState");
+      const subtitle = document.getElementById("taskCountSubtitle");
+
+      subtitle.innerText = `(${tasks.length} tugas ditampilkan)`;
+
+      if (tasks.length === 0) {
+        grid.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      const priorityBadgeMap = {
+        1: '<span class="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30 font-semibold">🌸 P1 Santai</span>',
+        2: '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">🟡 P2 Sedang</span>',
+        3: '<span class="text-[10px] px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30 font-semibold">🟠 P3 Penting</span>',
+        4: '<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-600/30 text-rose-300 border border-rose-500/40 font-bold animate-pulse">🔴 P4 DARURAT</span>'
+      };
+
+      const themeEmojiMap = {
+        'Kuliah': '🎓',
+        'Skripsi': '📚',
+        'Pribadi': '💌',
+        'Pekerjaan': '💼',
+        'Project': '💻',
+        'Rumah': '🏡'
+      };
+
+      let html = "";
+      tasks.forEach(t => {
+        const isCompleted = t.status === "completed";
+        const themeEmoji = themeEmojiMap[t.theme] || '🏷️';
+        const priorityBadge = priorityBadgeMap[t.priority] || priorityBadgeMap[2];
+
+        // Format Date
+        let dateDisplay = t.due_date;
+        try {
+          const d = new Date(t.due_date);
+          dateDisplay = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' WIB';
+        } catch (e) {}
+
+        const isUrgent = t.urgency_stage === "CRITICAL" || t.urgency_stage === "URGENT";
+        const isOverdue = t.urgency_stage === "OVERDUE";
+        
+        let cardBorder = "border-rose-500/20";
+        let cardGlow = "";
+        if (isOverdue && !isCompleted) {
+          cardBorder = "border-rose-700/60 bg-rose-950/30";
+        } else if (isUrgent && !isCompleted) {
+          cardBorder = "border-rose-500/50 bg-rose-950/40";
+          cardGlow = "pulse-pout";
+        }
+
+        html += `
+          <div class="glass-panel p-4 rounded-3xl border ${cardBorder} ${cardGlow} transition duration-300 hover:border-rose-400/40 flex flex-col justify-between relative group ${isCompleted ? 'opacity-65' : ''}">
+            <div class="space-y-2.5">
+              
+              <!-- Header Card: Category & Priority -->
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs px-2.5 py-0.5 rounded-xl bg-black/30 border border-rose-500/15 text-rose-200 font-medium flex items-center gap-1">
+                  <span>${themeEmoji}</span>
+                  <span>${t.theme || 'Kuliah'}</span>
+                </span>
+                <div class="flex items-center gap-1.5">
+                  ${priorityBadge}
+                </div>
+              </div>
+
+              <!-- Task Title & Keperluan -->
+              <div class="pt-1">
+                <h4 class="font-bold text-sm text-white leading-snug flex items-start gap-2 ${isCompleted ? 'line-through text-rose-300/50' : ''}">
+                  <span>${escapeHtml(t.title)}</span>
+                </h4>
+                ${t.keperluan ? `<p class="text-xs text-rose-300/70 mt-0.5">${escapeHtml(t.keperluan)}</p>` : ''}
+              </div>
+
+              <!-- Due Date & Urgency Countdown -->
+              <div class="p-2.5 rounded-2xl bg-black/25 border border-rose-500/15 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-1.5 text-rose-200/90 font-medium">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-rose-400"></i>
+                  <span>${dateDisplay}</span>
+                </div>
+                ${!isCompleted && t.urgency_label ? `
+                  <span class="text-[11px] font-bold ${isOverdue ? 'text-rose-400 font-extrabold' : isUrgent ? 'text-rose-300 font-extrabold' : 'text-amber-300'}">
+                    ${t.urgency_label}
+                  </span>
+                ` : ''}
+              </div>
+
+              <!-- Notes if exists -->
+              ${t.notes ? `
+                <p class="text-xs text-rose-300/60 line-clamp-2 bg-black/15 p-2 rounded-xl border border-rose-500/10">
+                  📝 ${escapeHtml(t.notes)}
+                </p>
+              ` : ''}
+
+            </div>
+
+            <!-- Footer: Complete Toggle & Actions -->
+            <div class="flex items-center justify-between gap-2 pt-3 mt-3 border-t border-rose-500/15">
+              
+              <!-- Checkbox button with cute heart check -->
+              <button onclick="toggleCompleteTask(${t.id}, '${isCompleted ? 'pending' : 'completed'}')" 
+                      class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${isCompleted ? 'bg-emerald-900/40 text-emerald-300 border border-emerald-500/40' : 'bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 border border-rose-500/30'}">
+                <i data-lucide="${isCompleted ? 'check-circle' : 'circle'}" class="w-4 h-4 ${isCompleted ? 'text-emerald-400' : 'text-rose-400'}"></i>
+                <span>${isCompleted ? 'Selesai 💕' : 'Tandai Selesai'}</span>
+              </button>
+
+              <!-- Edit, Remind Now, Delete Actions -->
+              <div class="flex items-center gap-1">
+                <button onclick="triggerRemindNow(${t.id})" title="Kirim notifikasi instan sekarang" class="p-1.5 rounded-xl hover:bg-rose-900/40 text-rose-300 hover:text-rose-100 transition">
+                  <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                </button>
+                <button onclick='openEditModal(${JSON.stringify(t)})' title="Edit tugas" class="p-1.5 rounded-xl hover:bg-rose-900/40 text-rose-300 hover:text-rose-100 transition">
+                  <i data-lucide="edit-3" class="w-4 h-4"></i>
+                </button>
+                <button onclick="deleteTask(${t.id})" title="Hapus tugas" class="p-1.5 rounded-xl hover:bg-rose-900/40 text-rose-400/80 hover:text-rose-200 transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+            </div>
+          </div>
+        `;
+      });
+
+      grid.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    // Toggle Complete Task
+    async function toggleCompleteTask(id, nextStatus) {
+      try {
+        const res = await fetch(`/api/tasks/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus })
+        });
+        if (res.ok) {
+          if (nextStatus === "completed") {
+            triggerSakuraConfetti();
+            playSweetChime();
+            showToast("Wah hebat sayang! Tugas berhasil diselesaikan! 🥰");
+          } else {
+            showToast("Tugas dikembalikan ke belum selesai.");
+          }
+          fetchTasks();
+        }
+      } catch (e) {
+        showToast("Gagal update status tugas", true);
+      }
+    }
+
+    // Trigger Instant Reminder
+    async function triggerRemindNow(id) {
+      try {
+        showToast("Mahiru sedang mengirim pengingat...");
+        const res = await fetch(`/api/tasks/${id}/remind_now`, { method: "POST" });
+        const data = await res.json();
+        let msgs = [];
+        if (data.whatsapp) msgs.push(`WA: ${data.whatsapp.message}`);
+        if (data.discord) msgs.push(`Discord: ${data.discord.message}`);
+        showToast(msgs.join(" | ") || "Pengingat terkirim!");
+      } catch (e) {
+        showToast("Gagal kirim pengingat instan", true);
+      }
+    }
+
+    // Delete Task
+    async function deleteTask(id) {
+      if (!confirm("Sayang yakin mau hapus tugas ini?")) return;
+      try {
+        const res = await fetch(`/api/tasks/${id}`, { method: "DELETE" });
+        if (res.ok) {
+          showToast("Tugas berhasil dihapus.");
+          fetchTasks();
+        }
+      } catch (e) {
+        showToast("Gagal menghapus tugas", true);
+      }
+    }
+
+    // Stats
+    async function fetchStats() {
+      try {
+        const res = await fetch("/api/stats");
+        const s = await res.json();
+        document.getElementById("statCompleted").innerText = s.completed || 0;
+      } catch (e) {}
+    }
+
+    // Filters
+    function setStatusFilter(status) {
+      currentStatus = status;
+      const tabs = ["Semua", "pending", "completed"];
+      tabs.forEach(t => {
+        const el = document.getElementById(`tabStatus${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (el) {
+          if (t === status) {
+            el.className = "px-3.5 py-1.5 rounded-xl transition text-white bg-rose-600 font-bold shadow";
+          } else {
+            el.className = "px-3.5 py-1.5 rounded-xl text-rose-300/70 hover:text-white transition";
+          }
+        }
+      });
+      fetchTasks();
+    }
+
+    function setThemeFilter(theme) {
+      currentTheme = theme;
+      const chips = ["Semua", "Kuliah", "Skripsi", "Pribadi", "Pekerjaan", "Project", "Rumah"];
+      chips.forEach(th => {
+        const el = document.getElementById(`chipTheme${th}`);
+        if (el) {
+          if (th === theme) {
+            el.className = "px-2.5 py-1 rounded-xl text-xs font-bold bg-rose-500/30 text-rose-200 border border-rose-400/40 shrink-0 transition";
+          } else {
+            el.className = "px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition";
+          }
+        }
+      });
+      fetchTasks();
+    }
+
+    // Modals
+    function openTaskModal() {
+      document.getElementById("formTaskId").value = "";
+      document.getElementById("taskModalTitle").innerText = "Tambah Tugas Baru untuk Sayang";
+      document.getElementById("formTitle").value = "";
+      document.getElementById("formKeperluan").value = "";
+      document.getElementById("formTheme").value = "Kuliah";
+      document.getElementById("formPriority").value = "2";
+      document.getElementById("formNotes").value = "";
+      document.getElementById("formRemindWa").checked = true;
+      document.getElementById("formRemindDiscord").checked = true;
+
+      // Default due date: tomorrow 10:00 AM
+      const tmr = new Date();
+      tmr.setDate(tmr.getDate() + 1);
+      tmr.setHours(10, 0, 0, 0);
+      const isoLocal = new Date(tmr.getTime() - tmr.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      document.getElementById("formDueDate").value = isoLocal;
+
+      document.getElementById("taskModal").classList.remove("hidden");
+    }
+
+    function openEditModal(task) {
+      document.getElementById("formTaskId").value = task.id;
+      document.getElementById("taskModalTitle").innerText = "Edit Tugas Sayang";
+      document.getElementById("formTitle").value = task.title || "";
+      document.getElementById("formKeperluan").value = task.keperluan || "";
+      document.getElementById("formTheme").value = task.theme || "Kuliah";
+      document.getElementById("formPriority").value = task.priority || 2;
+      document.getElementById("formDueDate").value = task.due_date ? task.due_date.slice(0, 16) : "";
+      document.getElementById("formNotes").value = task.notes || "";
+      document.getElementById("formRemindWa").checked = task.remind_wa !== 0;
+      document.getElementById("formRemindDiscord").checked = task.remind_discord !== 0;
+
+      document.getElementById("taskModal").classList.remove("hidden");
+    }
+
+    function closeTaskModal() {
+      document.getElementById("taskModal").classList.add("hidden");
+    }
+
+    async function handleTaskSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById("formTaskId").value;
+      const payload = {
+        title: document.getElementById("formTitle").value.trim(),
+        keperluan: document.getElementById("formKeperluan").value.trim(),
+        theme: document.getElementById("formTheme").value,
+        priority: parseInt(document.getElementById("formPriority").value),
+        due_date: document.getElementById("formDueDate").value,
+        notes: document.getElementById("formNotes").value.trim(),
+        remind_wa: document.getElementById("formRemindWa").checked,
+        remind_discord: document.getElementById("formRemindDiscord").checked
+      };
+
+      try {
+        let res;
+        if (id) {
+          res = await fetch(`/api/tasks/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+        } else {
+          res = await fetch("/api/tasks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+        }
+
+        if (res.ok) {
+          closeTaskModal();
+          showToast(id ? "Tugas berhasil diperbarui!" : "Tugas baru tersimpan! Mahiru bakal ingetin ya sayang 💕");
+          fetchTasks();
+        } else {
+          showToast("Gagal menyimpan tugas", true);
+        }
+      } catch (err) {
+        showToast("Error koneksi", true);
+      }
+    }
+
+    // Settings Modal & WhatsApp Connection
+    let waStatusPollInterval = null;
+
+    function onWaProviderChange() {
+      const provider = document.getElementById("settingWaProvider").value;
+      const waLocalSec = document.getElementById("waLocalSection");
+      const fonnteSec = document.getElementById("fonnteTokenSection");
+      if (provider === "local") {
+        waLocalSec.classList.remove("hidden");
+        fonnteSec.classList.add("hidden");
+        checkWaBridgeStatus();
+      } else {
+        waLocalSec.classList.add("hidden");
+        fonnteSec.classList.remove("hidden");
+        checkFonnteStatus();
+      }
+    }
+
+    async function checkWaBridgeStatus() {
+      const badge = document.getElementById("waStatusBadge");
+      const qrWrapper = document.getElementById("waLocalQrWrapper");
+      const qrImg = document.getElementById("waLocalQrImage");
+      const statusText = document.getElementById("waLocalStatusText");
+      try {
+        const res = await fetch("/api/wa_bridge/status");
+        const data = await res.json();
+        if (data.connected) {
+          badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold";
+          badge.innerText = "Terhubung ✅";
+          const userNum = data.user?.id ? data.user.id.split(':')[0] : 'Aktif';
+          statusText.innerText = `WhatsApp Mahiru aktif terhubung! (${userNum}) 💕`;
+          qrWrapper.classList.add("hidden");
+        } else {
+          badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold";
+          badge.innerText = "Perlu Scan QR ⚠️";
+          qrWrapper.classList.remove("hidden");
+          statusText.innerText = "Scan QR di bawah pakai WhatsApp nomor Mahiru (Perangkat Tertaut):";
+          if (data.qr_image) {
+            qrImg.src = data.qr_image;
+          } else {
+            qrImg.src = "/static/assets/wa_bridge_qr.png?" + Date.now();
+          }
+        }
+      } catch (e) {
+        badge.innerText = "Offline";
+      }
+    }
+
+    async function refreshWaBridgeQr() {
+      showToast("Memperbarui kode QR WhatsApp...");
+      await checkWaBridgeStatus();
+    }
+
+    async function logoutWaBridge() {
+      if (!confirm("Yakin ingin memutus sesi WhatsApp Mahiru? Anda harus scan QR ulang.")) return;
+      showToast("Memutus sesi...");
+      try {
+        await fetch("/api/wa_bridge/logout", { method: "POST" });
+        showToast("Sesi diputus. Menyiapkan QR baru...");
+        setTimeout(checkWaBridgeStatus, 2000);
+      } catch (e) {
+        showToast("Gagal logout", true);
+      }
+    }
+
+    async function openSettingsModal() {
+      try {
+        const res = await fetch("/api/settings");
+        const s = await res.json();
+        document.getElementById("settingWaPhone").value = s.wa_phone || "";
+        document.getElementById("settingWaToken").value = s.wa_apikey || "";
+        document.getElementById("settingDiscordUrl").value = s.discord_webhook_url || "";
+        const prov = s.wa_provider || "local";
+        document.getElementById("settingWaProvider").value = prov;
+        onWaProviderChange();
+
+        if (waStatusPollInterval) clearInterval(waStatusPollInterval);
+        waStatusPollInterval = setInterval(() => {
+          const modal = document.getElementById("settingsModal");
+          if (modal && !modal.classList.contains("hidden")) {
+            if (document.getElementById("settingWaProvider").value === "local") {
+              checkWaBridgeStatus();
+            }
+          }
+        }, 4000);
+      } catch (e) {}
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+
+    async function checkFonnteStatus() {
+      const badge = document.getElementById("waStatusBadge");
+      try {
+        const res = await fetch("/api/fonnte/device");
+        const data = await res.json();
+        if (data.device_status === "connect") {
+          badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold";
+          badge.innerText = "Terhubung (Fonnte) ✅";
+        } else {
+          badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold";
+          badge.innerText = "Belum Terhubung (Fonnte) ⚠️";
+        }
+      } catch (e) {
+        badge.innerText = "Error Fonnte";
+      }
+    }
+
+    function closeSettingsModal() {
+      if (waStatusPollInterval) clearInterval(waStatusPollInterval);
+      document.getElementById("settingsModal").classList.add("hidden");
+    }
+
+    async function saveSettingsForm() {
+      const payload = {
+        wa_phone: document.getElementById("settingWaPhone").value.trim(),
+        wa_apikey: document.getElementById("settingWaToken").value.trim(),
+        discord_webhook_url: document.getElementById("settingDiscordUrl").value.trim(),
+        wa_provider: document.getElementById("settingWaProvider").value
+      };
+
+      try {
+        const res = await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          showToast("Pengaturan Mahiru berhasil disimpan! 💕");
+          closeSettingsModal();
+        }
+      } catch (e) {
+        showToast("Gagal simpan pengaturan", true);
+      }
+    }
+
+    async function testWaNotification() {
+      const btn = document.getElementById("btnTestWa");
+      btn.disabled = true;
+      btn.innerText = "Mengirim...";
+      try {
+        await saveSettingsForm();
+        const res = await fetch("/api/test/whatsapp", { method: "POST" });
+        const data = await res.json();
+        if (res.ok) {
+          showToast(data.message || "Pesan berhasil masuk ke WhatsApp sayang!");
+          playSweetChime();
+        } else {
+          showToast(data.detail || "Gagal kirim ke WA", true);
+        }
+      } catch (e) {
+        showToast("Koneksi gagal", true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="send" class="w-3.5 h-3.5"></i><span>Test Kirim WA</span>';
+        lucide.createIcons();
+      }
+    }
+
+    async function testDiscordNotification() {
+      const btn = document.getElementById("btnTestDiscord");
+      btn.disabled = true;
+      btn.innerText = "Mengirim...";
+      try {
+        await saveSettingsForm();
+        const res = await fetch("/api/test/discord", { method: "POST" });
+        const data = await res.json();
+        if (res.ok) {
+          showToast(data.message || "Pesan Mahiru masuk ke Discord!");
+          playSweetChime();
+        } else {
+          showToast(data.detail || "Gagal kirim Discord", true);
+        }
+      } catch (e) {
+        showToast("Koneksi gagal", true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="send" class="w-3.5 h-3.5"></i><span>Test Kirim Discord</span>';
+        lucide.createIcons();
+      }
+    }
+
+    // Sync Modal
+    async function openSyncModal() {
+      try {
+        const res = await fetch("/api/ips");
+        const ips = await res.json();
+        const targetIp = ips.tailscale_ip || ips.local_ip || "localhost";
+        document.getElementById("tailscaleLinkText").innerText = `http://${targetIp}:8000`;
+      } catch (e) {}
+      document.getElementById("syncModal").classList.remove("hidden");
+    }
+
+    function closeSyncModal() {
+      document.getElementById("syncModal").classList.add("hidden");
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // MAHIRU CHAT & VOICE ENGINE (JS)
+    // =========================================================================
+    let currentView = 'tasks';
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+    let activeAudioPlayer = null;
+
+    const moodAssets = {
+      'caring': { img: '/static/assets/mahiru_caring.jpg', badge: '🌸 Penuh Perhatian' },
+      'cheerful': { img: '/static/assets/mahiru_cheerful.jpg', badge: '✨ Ceria & Semangat' },
+      'shy': { img: '/static/assets/mahiru_shy.jpg', badge: '🙈 Tersipu Manis' },
+      'pout': { img: '/static/assets/mahiru_pout.jpg', badge: '😣 Cemberut Gemas' },
+      'playful': { img: '/static/assets/mahiru_playful.jpg', badge: '💖 Jahil Manja' },
+      'shock': { img: '/static/assets/mahiru_shock.jpg', badge: '😳 Kaget Imut' },
+      'merajuk': { img: '/static/assets/mahiru_merajuk.jpg', badge: '🥺 Merajuk Manja' },
+      'default': { img: '/static/assets/mahiru_welcome.jpg', badge: '🌸 Siap Menemani' }
+    };
+
+    function switchView(view) {
+      currentView = view;
+      const tabTasks = document.getElementById("navTabTasks");
+      const tabChat = document.getElementById("navTabChat");
+      const tasksView = document.getElementById("tasksView");
+      const chatView = document.getElementById("chatView");
+
+      if (view === 'tasks') {
+        tasksView.classList.remove("hidden");
+        chatView.classList.add("hidden");
+        tabTasks.className = "flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold text-xs sm:text-sm shadow-lg shadow-rose-600/30 transition active:scale-95";
+        tabChat.className = "flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-black/40 hover:bg-rose-900/40 text-rose-200 border border-rose-500/25 font-bold text-xs sm:text-sm transition active:scale-95";
+      } else {
+        tasksView.classList.add("hidden");
+        chatView.classList.remove("hidden");
+        tabChat.className = "flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold text-xs sm:text-sm shadow-lg shadow-rose-600/30 transition active:scale-95";
+        tabTasks.className = "flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-black/40 hover:bg-rose-900/40 text-rose-200 border border-rose-500/25 font-bold text-xs sm:text-sm transition active:scale-95";
+        loadChatHistory();
+        scrollChatToBottom();
+      }
+      lucide.createIcons();
+    }
+
+    async function loadChatHistory() {
+      try {
+        const res = await fetch("/api/chat/history?source=app");
+        if (!res.ok) return;
+        const data = await res.json();
+        const container = document.getElementById("chatMessages");
+        if (data.history && data.history.length > 0) {
+          container.innerHTML = "";
+          data.history.forEach(item => {
+            renderChatMessage(item.sender, item.content, item.mood, item.action, null);
+          });
+          scrollChatToBottom();
+        }
+      } catch (e) {
+        console.log("Chat history error:", e);
+      }
+    }
+
+    function scrollChatToBottom() {
+      const container = document.getElementById("chatMessages");
+      if (container) {
+        container.scrollTop = container.scrollHeight;
+      }
+    }
+
+    function renderChatMessage(sender, text, mood, action, audioUrl) {
+      const container = document.getElementById("chatMessages");
+      const msgDiv = document.createElement("div");
+
+      if (sender === "user") {
+        msgDiv.className = "flex items-end justify-end gap-2 max-w-[88%] sm:max-w-[78%] ml-auto";
+        msgDiv.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-gradient-to-r from-rose-600 to-pink-600 text-white text-xs sm:text-sm leading-relaxed shadow-lg">
+            ${escapeHtml(text)}
+          </div>
+          <div class="w-8 h-8 rounded-xl bg-rose-500/30 border border-rose-400/40 flex items-center justify-center shrink-0 text-xs">
+            👤
+          </div>
+        `;
+      } else {
+        const moodInfo = moodAssets[mood] || moodAssets['default'];
+        const chatAvatar = document.getElementById("chatAvatar");
+        const chatMoodBadge = document.getElementById("chatMoodBadge");
+        if (chatAvatar) chatAvatar.src = moodInfo.img;
+        if (chatMoodBadge) chatMoodBadge.innerText = moodInfo.badge;
+
+        let actionTag = "";
+        if (action && action !== "none") {
+          const actionLabels = {
+            'shutdown': '💤 Perintah Shutdown (10 dtk)',
+            'cancel_shutdown': '✨ Shutdown Dibatalkan',
+            'lock': '🔒 Layar Laptop Dikunci',
+            'restart': '🔄 Restart Laptop (10 dtk)',
+            'status': '📊 Status Sistem Dikirim',
+            'add_task': '✅ Tugas Berhasil Dicatat',
+            'list_tasks': '📝 Daftar Tugas Ditampilkan'
+          };
+          actionTag = `<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[11px] font-semibold border border-rose-500/30">
+            <span>${actionLabels[action] || action}</span>
+          </div>`;
+        }
+
+        let audioPlayBtn = "";
+        if (audioUrl) {
+          audioPlayBtn = `
+            <button type="button" onclick="playMahiruVoice('${audioUrl}', this)" class="mt-2 flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-900/60 hover:bg-rose-800/80 border border-rose-400/30 text-rose-200 text-xs font-semibold transition shadow active:scale-95">
+              <i data-lucide="volume-2" class="w-3.5 h-3.5 text-pink-300"></i>
+              <span>Dengarkan Suara Mahiru</span>
+            </button>
+          `;
+        }
+
+        msgDiv.className = "flex items-start gap-2.5 max-w-[88%] sm:max-w-[78%]";
+        msgDiv.innerHTML = `
+          <img src="${moodInfo.img}" class="w-8 h-8 rounded-xl object-cover shrink-0 mt-0.5 border border-rose-400/50 shadow">
+          <div class="p-3.5 rounded-2xl bg-black/40 border border-rose-500/20 text-xs sm:text-sm text-rose-50 leading-relaxed shadow space-y-1">
+            <div>${escapeHtml(text)}</div>
+            ${actionTag}
+            ${audioPlayBtn}
+          </div>
+        `;
+      }
+
+      container.appendChild(msgDiv);
+      lucide.createIcons();
+      scrollChatToBottom();
+    }
+
+    function playMahiruVoice(audioUrl, btnElement = null) {
+      if (!audioUrl) return;
+      if (activeAudioPlayer) {
+        activeAudioPlayer.pause();
+        activeAudioPlayer = null;
+      }
+
+      const audio = new Audio(audioUrl);
+      activeAudioPlayer = audio;
+      if (btnElement) {
+        btnElement.classList.add("bg-pink-600", "text-white");
+        audio.onended = () => {
+          btnElement.classList.remove("bg-pink-600", "text-white");
+        };
+      }
+      audio.play().catch(e => {
+        console.log("Audio play error:", e);
+      });
+    }
+
+    async function handleChatSubmit(event) {
+      if (event) event.preventDefault();
+      const input = document.getElementById("chatTextInput");
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = "";
+      renderChatMessage("user", text, "default", "none", null);
+
+      const container = document.getElementById("chatMessages");
+      const typingDiv = document.createElement("div");
+      typingDiv.id = "mahiruTypingIndicator";
+      typingDiv.className = "flex items-center gap-2.5 max-w-[85%]";
+      typingDiv.innerHTML = `
+        <img src="/static/assets/mahiru_avatar.png" class="w-8 h-8 rounded-xl object-cover shrink-0 border border-rose-400/40">
+        <div class="px-4 py-2.5 rounded-2xl bg-black/40 border border-rose-500/20 text-xs text-rose-300 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-pink-400 animate-ping"></span>
+          <span>Mahiru sedang berpikir... 💕</span>
+        </div>
+      `;
+      container.appendChild(typingDiv);
+      scrollChatToBottom();
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text })
+        });
+        const data = await res.json();
+        typingDiv.remove();
+
+        if (data.status) {
+          renderChatMessage("mahiru", data.reply, data.mood, data.action, data.audio_url);
+          const autoplay = document.getElementById("toggleAutoplayAudio").checked;
+          if (autoplay && data.audio_url) {
+            playMahiruVoice(data.audio_url);
+          }
+          if (data.action === "add_task") {
+            fetchTasks();
+            showToast("Tugas berhasil dicatat Mahiru! 🌸");
+          }
+        } else {
+          renderChatMessage("mahiru", "Maaf sayang, Mahiru agak kurang fokus barusan. Coba lagi ya? 💕", "shy", "none", null);
+        }
+      } catch (e) {
+        typingDiv.remove();
+        renderChatMessage("mahiru", "Koneksi ke Mahiru terputus sebentar sayang... Pastikan server aktif ya! 💕", "shy", "none", null);
+      }
+    }
+
+    function sendQuickChat(text) {
+      const input = document.getElementById("chatTextInput");
+      input.value = text;
+      handleChatSubmit(null);
+    }
+
+    async function toggleVoiceRecording() {
+      const btn = document.getElementById("btnVoiceRecord");
+      const icon = document.getElementById("iconMic");
+      const banner = document.getElementById("recordingBanner");
+
+      if (!isRecording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioChunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) audioChunks.push(e.data);
+          };
+
+          mediaRecorder.onstop = async () => {
+            stream.getTracks().forEach(track => track.stop());
+            const audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+            await sendVoiceToChat(audioBlob);
+          };
+
+          mediaRecorder.start();
+          isRecording = true;
+          banner.classList.remove("hidden");
+          banner.classList.add("flex");
+          btn.classList.add("bg-red-600", "text-white", "animate-pulse");
+          btn.classList.remove("bg-rose-900/50", "text-rose-200");
+          icon.setAttribute("data-lucide", "square");
+          lucide.createIcons();
+        } catch (err) {
+          showToast("Izin mikrofon tidak diberikan atau mikrofon tidak tersedia", true);
+        }
+      } else {
+        if (mediaRecorder && mediaRecorder.state !== "inactive") {
+          mediaRecorder.stop();
+        }
+        isRecording = false;
+        banner.classList.add("hidden");
+        banner.classList.remove("flex");
+        btn.classList.remove("bg-red-600", "text-white", "animate-pulse");
+        btn.classList.add("bg-rose-900/50", "text-rose-200");
+        icon.setAttribute("data-lucide", "mic");
+        lucide.createIcons();
+      }
+    }
+
+    async function sendVoiceToChat(audioBlob) {
+      renderChatMessage("user", "🎤 [Pesan Suara Dikirim]", "default", "none", null);
+
+      const container = document.getElementById("chatMessages");
+      const typingDiv = document.createElement("div");
+      typingDiv.id = "mahiruTypingIndicator";
+      typingDiv.className = "flex items-center gap-2.5 max-w-[85%]";
+      typingDiv.innerHTML = `
+        <img src="/static/assets/mahiru_avatar.png" class="w-8 h-8 rounded-xl object-cover shrink-0 border border-rose-400/40">
+        <div class="px-4 py-2.5 rounded-2xl bg-black/40 border border-rose-500/20 text-xs text-rose-300 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-pink-400 animate-ping"></span>
+          <span>Mahiru mendengarkan suaramu... 💕</span>
+        </div>
+      `;
+      container.appendChild(typingDiv);
+      scrollChatToBottom();
+
+      const formData = new FormData();
+      formData.append("audio", audioBlob, "voice_input.webm");
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          body: formData
+        });
+        const data = await res.json();
+        typingDiv.remove();
+
+        if (data.status) {
+          renderChatMessage("mahiru", data.reply, data.mood, data.action, data.audio_url);
+          const autoplay = document.getElementById("toggleAutoplayAudio").checked;
+          if (autoplay && data.audio_url) {
+            playMahiruVoice(data.audio_url);
+          }
+          if (data.action === "add_task") {
+            fetchTasks();
+            showToast("Tugas berhasil dicatat Mahiru! 🌸");
+          }
+        } else {
+          renderChatMessage("mahiru", "Maaf sayang, Mahiru tidak begitu jelas mendengar suaramu. Bisa coba bicara lagi? 💕", "shy", "none", null);
+        }
+      } catch (err) {
+        typingDiv.remove();
+        renderChatMessage("mahiru", "Gagal mengirim suara ke Mahiru... Pastikan koneksi stabil ya sayang! 💕", "shy", "none", null);
+      }
+    }
+
+    async function clearChatHistory() {
+      if (!confirm("Hapus seluruh riwayat obrolan dengan Mahiru?")) return;
+      try {
+        await fetch("/api/chat/clear", { method: "POST" });
+        const container = document.getElementById("chatMessages");
+        container.innerHTML = `
+          <div class="flex items-start gap-2.5 max-w-[88%] sm:max-w-[78%]">
+            <img src="/static/assets/mahiru_avatar.png" class="w-8 h-8 rounded-xl object-cover shrink-0 mt-0.5 border border-rose-400/40">
+            <div class="p-3.5 rounded-2xl bg-black/40 border border-rose-500/20 text-xs sm:text-sm text-rose-50 leading-relaxed shadow">
+              Obrolan telah dibersihkan ya sayang. Mahiru siap mendengarkan cerita baru dari kamu~ 💕
+            </div>
+          </div>
+        `;
+        showToast("Riwayat obrolan dibersihkan 🌸");
+      } catch (e) {
+        showToast("Gagal membersihkan riwayat", true);
+      }
+    }
+
+    // Initialize
+    window.addEventListener("DOMContentLoaded", () => {
+      fetchTasks();
+      fetchMahiruStatus();
+      lucide.createIcons();
+      // Auto-poll tasks and status every 15 seconds
+      setInterval(() => {
+        fetchTasks();
+      }, 15000);
+    });
+  </script>
+</body>
+</html>
