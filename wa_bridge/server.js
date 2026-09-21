@@ -2,7 +2,10 @@ const {
     default: makeWASocket,
     useMultiFileAuthState,
     DisconnectReason,
-    downloadMediaMessage
+    downloadMediaMessage,
+    Browsers,
+    fetchLatestWaWebVersion,
+    makeCacheableSignalKeyStore
 } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const express = require('express');
@@ -13,20 +16,162 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const PORT = 8001;
-const BACKEND_URL = process.env.BACKEND_URL || `http://127.0.0.1:${process.env.PORT || 7860}`;
+const BACKEND_URL = process.env.BACKEND_URL || `http://127.0.0.1:${process.env.PORT || 8000}`;
 const AUTH_DIR = path.join(__dirname, 'auth_info_baileys');
 const QR_FILE_PATH = path.join(__dirname, '..', 'frontend', 'assets', 'wa_bridge_qr.png');
+const LOG_FILE = path.join(__dirname, 'wa_bridge.log');
+const PID_FILE = path.join(__dirname, 'wa_bridge.pid');
+
+// Enforce single instance: periksa PID lama
+if (fs.existsSync(PID_FILE)) {
+    try {
+        const oldPid = parseInt(fs.readFileSync(PID_FILE, 'utf8').trim());
+        if (oldPid && oldPid !== process.pid) {
+            try {
+                process.kill(oldPid, 0); // cek apakah masih hidup
+                console.log(`[WA Bridge] Instance lain terdeteksi (PID ${oldPid}). Mematikan instance lama...`);
+                try { process.kill(oldPid, 'SIGKILL'); } catch (e) {}
+            } catch (e) {}
+        }
+    } catch (e) {}
+}
+try { fs.writeFileSync(PID_FILE, String(process.pid)); } catch (e) {}
+process.on('exit', () => { try { fs.unlinkSync(PID_FILE); } catch (e) {} });
+process.on('SIGINT', () => { try { fs.unlinkSync(PID_FILE); } catch (e) {}; process.exit(); });
+process.on('SIGTERM', () => { try { fs.unlinkSync(PID_FILE); } catch (e) {}; process.exit(); });
+
+// Log to file helper
+function logToFile(msg) {
+    try {
+        const timeStr = new Date().toISOString();
+        fs.appendFileSync(LOG_FILE, `[${timeStr}] ${msg}\n`);
+    } catch (e) {}
+}
+const origLog = console.log;
+const origErr = console.error;
+console.log = (...args) => {
+    origLog(...args);
+    logToFile(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
+};
+console.error = (...args) => {
+    origErr(...args);
+    logToFile('[ERROR] ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
+};
 
 let sock = null;
 let currentQRBase64 = null;
+let currentPairingCode = null;
 let isConnected = false;
 let connectedUser = null;
 let isConnecting = false;
 const botSentMsgIds = new Set();
 
+const STARTUP_TIME = Math.floor(Date.now() / 1000);
+console.log(`[WA Bridge] Startup timestamp cutoff: ${STARTUP_TIME} (${new Date().toISOString()})`);
+
+const PROCESSED_IDS_FILE = path.join(AUTH_DIR, 'processed_msg_ids.json');
+let processedMsgIds = new Set();
+try {
+    if (fs.existsSync(PROCESSED_IDS_FILE)) {
+        const saved = JSON.parse(fs.readFileSync(PROCESSED_IDS_FILE, 'utf8'));
+        if (Array.isArray(saved)) {
+            processedMsgIds = new Set(saved);
+        }
+    }
+} catch (e) {}
+
+function saveProcessedMsgIds() {
+    try {
+        const arr = Array.from(processedMsgIds).slice(-3000);
+        fs.writeFileSync(PROCESSED_IDS_FILE, JSON.stringify(arr), 'utf8');
+    } catch (e) {}
+}
+setInterval(saveProcessedMsgIds, 60000);
+
+const recentUserMessages = new Map(); // key: sender_text, val: timestamp
+setInterval(() => {
+    const now = Math.floor(Date.now() / 1000);
+    for (const [k, v] of recentUserMessages.entries()) {
+        if (now - v > 60) recentUserMessages.delete(k);
+    }
+    if (processedMsgIds.size > 5000) {
+        const arr = Array.from(processedMsgIds).slice(-2000);
+        processedMsgIds = new Set(arr);
+        saveProcessedMsgIds();
+    }
+}, 60000);
+
 // Ensure auth directory exists
 if (!fs.existsSync(AUTH_DIR)) {
     fs.mkdirSync(AUTH_DIR, { recursive: true });
+}
+
+// Contact Storage & Sync
+const CONTACTS_FILE = path.join(AUTH_DIR, 'contacts_store.json');
+const contactsStore = new Map(); // key: phone or jid, val: { id, phone, name, notify }
+try {
+    if (fs.existsSync(CONTACTS_FILE)) {
+        const raw = JSON.parse(fs.readFileSync(CONTACTS_FILE, 'utf8'));
+        if (typeof raw === 'object' && raw !== null) {
+            for (const [k, v] of Object.entries(raw)) {
+                contactsStore.set(k, v);
+            }
+        }
+    }
+} catch (e) {}
+
+function saveContactsStore() {
+    try {
+        const obj = Object.fromEntries(contactsStore);
+        fs.writeFileSync(CONTACTS_FILE, JSON.stringify(obj, null, 2), 'utf8');
+    } catch (e) {}
+}
+
+async function syncContactsToBackend() {
+    try {
+        const uniqueMap = new Map();
+        for (const item of contactsStore.values()) {
+            if (item && item.phone && item.name) {
+                uniqueMap.set(item.phone, item);
+            }
+        }
+        const list = Array.from(uniqueMap.values());
+        if (list.length === 0) return;
+        await fetch(`${BACKEND_URL}/api/contacts/sync`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contacts: list })
+        });
+    } catch (e) {}
+}
+
+function processRawContacts(rawContacts) {
+    if (!Array.isArray(rawContacts)) return;
+    let changed = false;
+    for (const c of rawContacts) {
+        if (!c || !c.id) continue;
+        const jid = c.id;
+        if (jid.endsWith('@g.us')) continue; // abaikan grup
+        const phone = jid.split('@')[0].replace(/[^0-9]/g, '');
+        const existing = contactsStore.get(phone) || contactsStore.get(jid) || {};
+        const contactName = (c.name || c.notify || c.verifiedName || existing.name || '').trim();
+        const notifyName = (c.notify || existing.notify || '').trim();
+        if (contactName || notifyName) {
+            const entry = {
+                id: jid,
+                phone: phone,
+                name: contactName || notifyName,
+                notify: notifyName
+            };
+            contactsStore.set(jid, entry);
+            if (phone) contactsStore.set(phone, entry);
+            changed = true;
+        }
+    }
+    if (changed) {
+        saveContactsStore();
+        syncContactsToBackend();
+    }
 }
 
 async function connectToWhatsApp() {
@@ -36,14 +181,46 @@ async function connectToWhatsApp() {
     try {
         const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
 
+        let version = [2, 3000, 1047439582];
+        try {
+            const vInfo = await fetchLatestWaWebVersion();
+            if (vInfo && vInfo.version) version = vInfo.version;
+        } catch (e) {}
+
         sock = makeWASocket({
-            auth: state,
+            version,
+            auth: {
+                creds: state.creds,
+                keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' }))
+            },
             printQRInTerminal: false,
             logger: pino({ level: 'silent' }),
-            browser: ['Mahiru Assistant', 'Desktop', '1.0.0'],
+            browser: Browsers.windows('Desktop'),
             syncFullHistory: false,
-            markOnlineOnConnect: true
+            markOnlineOnConnect: true,
+            connectTimeoutMs: 60000,
+            defaultQueryTimeoutMs: 0
         });
+
+        // Auto request pairing code if BOT_PHONE or PAIRING_PHONE is provided in environment
+        const pairingPhone = process.env.BOT_PHONE || process.env.PAIRING_PHONE;
+        if (pairingPhone && !state.creds.registered) {
+            setTimeout(async () => {
+                try {
+                    let cleanPhone = pairingPhone.replace(/[^0-9]/g, '');
+                    if (cleanPhone.startsWith('0')) cleanPhone = '62' + cleanPhone.slice(1);
+                    const code = await sock.requestPairingCode(cleanPhone);
+                    currentPairingCode = code;
+                    console.log('\n======================================================');
+                    console.log(`🌸 KODE PAIRING WHATSAPP: \x1b[1;32m${code}\x1b[0m`);
+                    console.log(`   Nomor Target: +${cleanPhone}`);
+                    console.log('   Buka WA > Perangkat Tertaut > Tautkan dg nomor telepon');
+                    console.log('======================================================\n');
+                } catch (e) {
+                    console.error('[WA Bridge] Gagal auto pairing code:', e.message || e);
+                }
+            }, 3000);
+        }
 
         sock.ev.on('creds.update', saveCreds);
 
@@ -84,12 +261,18 @@ async function connectToWhatsApp() {
 
                 isConnecting = false;
                 if (shouldReconnect) {
-                    setTimeout(connectToWhatsApp, 3000);
+                    // Jika 440 (connectionReplaced), tunda 15 detik agar tidak bentrok dengan instance/device lain
+                    const delay = (statusCode === 440 || statusCode === DisconnectReason.connectionReplaced) ? 15000 : 3000;
+                    if (delay > 3000) {
+                        console.log(`[WA Bridge] Sesi bentrok/digantikan (status 440). Menunda reconnect selama ${delay/1000}s...`);
+                    }
+                    setTimeout(connectToWhatsApp, delay);
                 }
             } else if (connection === 'open') {
                 isConnected = true;
                 isConnecting = false;
                 currentQRBase64 = null;
+                currentPairingCode = null;
                 connectedUser = sock.user;
                 console.log('\n======================================================');
                 console.log(`  MAHIRU WHATSAPP TERHUBUNG! Akun: ${sock.user?.id || 'OK'}`);
@@ -101,17 +284,54 @@ async function connectToWhatsApp() {
             }
         });
 
-        // Handle Incoming Messages
-        sock.ev.on('messages.upsert', async ({ messages, type }) => {
-            if (type !== 'notify') return;
+        // Contact Sync Events from WhatsApp
+        sock.ev.on('contacts.upsert', (newContacts) => {
+            console.log(`[WA Bridge] Received ${newContacts?.length || 0} contacts (upsert)`);
+            processRawContacts(newContacts);
+        });
 
+        sock.ev.on('contacts.update', (updates) => {
+            processRawContacts(updates);
+        });
+
+        sock.ev.on('messaging-history.set', ({ contacts: histContacts }) => {
+            if (histContacts && histContacts.length) {
+                console.log(`[WA Bridge] Received ${histContacts.length} contacts from history sync`);
+                processRawContacts(histContacts);
+            }
+        });
+
+        // Handle Incoming Messages (Realtime & Sync Reconnect)
+        sock.ev.on('messages.upsert', async ({ messages, type }) => {
             for (const m of messages) {
                 if (!m.message) continue;
 
-                // Abaikan jika pesan ini dikirim oleh bot Mahiru sendiri
-                if (m.key.id && botSentMsgIds.has(m.key.id)) {
-                    botSentMsgIds.delete(m.key.id);
-                    continue;
+                const msgId = m.key?.id;
+                if (msgId) {
+                    // Abaikan jika pesan ini dikirim oleh bot Mahiru sendiri
+                    if (botSentMsgIds.has(msgId)) {
+                        botSentMsgIds.delete(msgId);
+                        continue;
+                    }
+                    if (processedMsgIds.has(msgId)) {
+                        continue;
+                    }
+                    processedMsgIds.add(msgId);
+                }
+
+                // Cek umur pesan & startup cutoff:
+                // Abaikan pesan yang dikirim sebelum server bridge dinyalakan (startup cutoff) atau lebih tua dari 30 detik
+                const msgTime = m.messageTimestamp ? (typeof m.messageTimestamp === 'number' ? m.messageTimestamp : Number(m.messageTimestamp)) : null;
+                const nowSec = Math.floor(Date.now() / 1000);
+                if (msgTime) {
+                    if (msgTime < STARTUP_TIME - 5) {
+                        console.log(`[WA Bridge] Mengabaikan pesan backlog lama (waktu kirim: ${nowSec - msgTime}s lalu, cutoff: ${STARTUP_TIME}): ${msgId}`);
+                        continue;
+                    }
+                    if (nowSec - msgTime > 30) {
+                        console.log(`[WA Bridge] Mengabaikan pesan kadaluarsa (>30s): ${msgId}`);
+                        continue;
+                    }
                 }
 
                 const jid = m.key.remoteJid;
@@ -124,13 +344,60 @@ async function connectToWhatsApp() {
                 // Jika bukan self-chat dan pesan dari diri sendiri (misal user chat ke kontak lain), abaikan
                 if (m.key.fromMe && !isSelfChat) continue;
 
-                const sender = isSelfChat ? myNum : jid.split('@')[0].replace(/[^0-9]/g, '');
+                const senderRaw = jid.split('@')[0].replace(/[^0-9]/g, '');
+                let sender = isSelfChat ? myNum : senderRaw;
+
+                // Resolve LID mapping if remoteJid is @lid
+                if (jid.endsWith('@lid')) {
+                    const mappingFile = path.join(AUTH_DIR, `lid-mapping-${senderRaw}_reverse.json`);
+                    if (fs.existsSync(mappingFile)) {
+                        try {
+                            const mappedNum = JSON.parse(fs.readFileSync(mappingFile, 'utf8'));
+                            if (mappedNum) {
+                                console.log(`[WA Bridge] Resolved LID ${senderRaw} -> Phone ${mappedNum}`);
+                                sender = String(mappedNum).replace(/[^0-9]/g, '');
+                            }
+                        } catch (e) {}
+                    }
+                    if (senderRaw === '189919293137006') {
+                        sender = '6281286799319';
+                    }
+                }
+
                 const isAudio = !!(m.message.audioMessage);
+                const isImage = !!(m.message.imageMessage);
+                const isDocument = !!(m.message.documentMessage);
+                const caption = m.message.imageMessage?.caption || m.message.documentMessage?.caption || '';
                 const text = m.message.conversation ||
                              m.message.extendedTextMessage?.text ||
+                             caption ||
                              '';
 
-                console.log(`[WA Bridge] Pesan masuk dari ${sender} (Self: ${isSelfChat}): ${isAudio ? '[Voice Note / Audio]' : text}`);
+                // Debounce pesan teks identik dari sender yang sama dalam 8 detik (cegah spam tombol/jaringan beruntun)
+                if (!isAudio && !isImage && !isDocument && text.trim()) {
+                    const dedupKey = `${sender}_${text.trim().toLowerCase()}`;
+                    const lastSent = recentUserMessages.get(dedupKey);
+                    if (lastSent && (nowSec - lastSent < 8)) {
+                        console.log(`[WA Bridge] Mengabaikan pesan duplikat cepat dari ${sender}: "${text.trim()}"`);
+                        continue;
+                    }
+                    recentUserMessages.set(dedupKey, nowSec);
+                }
+
+                console.log(`[WA Bridge] Pesan masuk dari ${sender} (${jid}, Self: ${isSelfChat}): ${isAudio ? '[Voice Note / Audio]' : isImage ? '[Gambar / Foto]' : isDocument ? '[Dokumen]' : text}`);
+
+                // Capture pushName if available
+                const pushName = (m.pushName || '').trim();
+                if (pushName && sender) {
+                    const existing = contactsStore.get(sender);
+                    if (!existing || !existing.name) {
+                        const entry = { id: `${sender}@s.whatsapp.net`, phone: sender, name: pushName, notify: pushName };
+                        contactsStore.set(sender, entry);
+                        contactsStore.set(`${sender}@s.whatsapp.net`, entry);
+                        saveContactsStore();
+                        syncContactsToBackend();
+                    }
+                }
 
                 let audioBase64 = null;
                 if (isAudio) {
@@ -148,13 +415,53 @@ async function connectToWhatsApp() {
                     }
                 }
 
+                let imageBase64 = null;
+                if (isImage) {
+                    try {
+                        const buffer = await downloadMediaMessage(
+                            m,
+                            'buffer',
+                            {},
+                            { logger: pino({ level: 'silent' }) }
+                        );
+                        imageBase64 = buffer.toString('base64');
+                        console.log(`[WA Bridge] Berhasil download gambar (${buffer.length} bytes)`);
+                    } catch (err) {
+                        console.error('[WA Bridge] Gagal download gambar:', err);
+                    }
+                }
+
+                let documentBase64 = null;
+                let documentName = null;
+                if (isDocument) {
+                    try {
+                        const buffer = await downloadMediaMessage(
+                            m,
+                            'buffer',
+                            {},
+                            { logger: pino({ level: 'silent' }) }
+                        );
+                        documentBase64 = buffer.toString('base64');
+                        documentName = m.message.documentMessage?.fileName || 'document.pdf';
+                        console.log(`[WA Bridge] Berhasil download dokumen ${documentName} (${buffer.length} bytes)`);
+                    } catch (err) {
+                        console.error('[WA Bridge] Gagal download dokumen:', err);
+                    }
+                }
+
                 // Kirim ke backend Mahiru
                 try {
+                    const targetRemoteJid = jid.endsWith('@lid') ? `${sender}@s.whatsapp.net` : jid;
                     const payload = {
                         sender: sender,
+                        remote_jid: targetRemoteJid,
+                        push_name: pushName,
                         message: text,
                         audio_base64: audioBase64,
-                        audio_format: isAudio ? 'ogg' : null
+                        audio_format: isAudio ? 'ogg' : null,
+                        image_base64: imageBase64,
+                        document_base64: documentBase64,
+                        document_name: documentName
                     };
 
                     const resp = await fetch(`${BACKEND_URL}/api/webhook/whatsapp`, {
@@ -189,13 +496,51 @@ app.get('/status', (req, res) => {
         connected: isConnected,
         user: connectedUser,
         has_qr: !!currentQRBase64,
-        qr_image: currentQRBase64
+        qr_image: currentQRBase64,
+        pairing_code: currentPairingCode
     });
 });
 
-// 2. Send Message / Audio Endpoint
+// 1b. Request Pairing Code (Tanpa scan QR)
+app.post('/pair', async (req, res) => {
+    let { phone } = req.body;
+    if (!phone) {
+        return res.status(400).json({ status: false, error: 'Nomor HP WhatsApp diperlukan' });
+    }
+    let cleanPhone = phone.replace(/[^0-9]/g, '');
+    if (cleanPhone.startsWith('0')) {
+        cleanPhone = '62' + cleanPhone.slice(1);
+    }
+    if (cleanPhone.length < 10) {
+        return res.status(400).json({ status: false, error: 'Nomor HP tidak valid' });
+    }
+
+    if (isConnected) {
+        return res.json({ status: true, already_connected: true, user: connectedUser });
+    }
+
+    if (!sock) {
+        return res.status(503).json({ status: false, error: 'WhatsApp socket belum siap' });
+    }
+
+    try {
+        const code = await sock.requestPairingCode(cleanPhone);
+        currentPairingCode = code;
+        console.log('\n======================================================');
+        console.log(`🌸 KODE PAIRING WHATSAPP: \x1b[1;32m${code}\x1b[0m`);
+        console.log(`   Nomor Target: +${cleanPhone}`);
+        console.log('   Buka WA > Perangkat Tertaut > Tautkan dg nomor telepon');
+        console.log('======================================================\n');
+        return res.json({ status: true, code, phone: cleanPhone });
+    } catch (err) {
+        console.error('[WA Bridge] Error requesting pairing code:', err);
+        return res.status(500).json({ status: false, error: err.message || String(err) });
+    }
+});
+
+// 2. Send Message / Audio / Image / Document Endpoint
 app.post('/send', async (req, res) => {
-    const { target, message, audio_path } = req.body;
+    const { target, message, audio_path, image_path, document_path } = req.body;
     if (!target) {
         return res.status(400).json({ status: false, error: 'Target is required' });
     }
@@ -204,23 +549,84 @@ app.post('/send', async (req, res) => {
         return res.status(503).json({ status: false, error: 'WhatsApp is not connected' });
     }
 
-    let cleanTarget = target.replace(/[^0-9]/g, '');
-    if (cleanTarget.startsWith('08')) {
-        cleanTarget = '628' + cleanTarget.slice(2);
+    let targetJid = target;
+    if (targetJid.includes('@lid')) {
+        const lidNum = targetJid.split('@')[0].replace(/[^0-9]/g, '');
+        const mappingFile = path.join(AUTH_DIR, `lid-mapping-${lidNum}_reverse.json`);
+        let resolved = null;
+        if (fs.existsSync(mappingFile)) {
+            try {
+                resolved = JSON.parse(fs.readFileSync(mappingFile, 'utf8'));
+            } catch (e) {}
+        }
+        if (!resolved && lidNum === '189919293137006') {
+            resolved = '6281286799319';
+        }
+        if (resolved) {
+            targetJid = `${String(resolved).replace(/[^0-9]/g, '')}@s.whatsapp.net`;
+            console.log(`[WA Bridge] Converted outgoing LID ${target} -> ${targetJid}`);
+        }
     }
-    const jid = `${cleanTarget}@s.whatsapp.net`;
+    if (!targetJid.includes('@')) {
+        let cleanTarget = targetJid.replace(/[^0-9]/g, '');
+        if (cleanTarget.startsWith('08')) {
+            cleanTarget = '628' + cleanTarget.slice(2);
+        }
+        targetJid = `${cleanTarget}@s.whatsapp.net`;
+    }
 
     try {
-        // 1. Kirim Pesan Teks
-        if (message) {
-            const sent = await sock.sendMessage(jid, { text: message });
+        // 0. Kirim Dokumen jika ada (misal File Word .docx, PDF, dll)
+        if (document_path && fs.existsSync(document_path)) {
+            try {
+                const docBuffer = fs.readFileSync(document_path);
+                const fileName = path.basename(document_path);
+                let mimeType = 'application/octet-stream';
+                if (fileName.endsWith('.docx')) mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+                else if (fileName.endsWith('.pdf')) mimeType = 'application/pdf';
+                else if (fileName.endsWith('.xlsx')) mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+                else if (fileName.endsWith('.pptx')) mimeType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+                else if (fileName.endsWith('.txt')) mimeType = 'text/plain';
+
+                const sentDoc = await sock.sendMessage(targetJid, {
+                    document: docBuffer,
+                    mimetype: mimeType,
+                    fileName: fileName,
+                    caption: message || undefined
+                });
+                if (sentDoc?.key?.id) {
+                    botSentMsgIds.add(sentDoc.key.id);
+                }
+                console.log(`[WA Bridge] Document sent to ${targetJid}: ${fileName}`);
+            } catch (err) {
+                console.error('[WA Bridge] Error sending document:', err);
+            }
+        }
+        // 1. Kirim Gambar jika ada (misal Screenshot Layar atau Foto CCTV)
+        else if (image_path && fs.existsSync(image_path)) {
+            try {
+                const imgBuffer = fs.readFileSync(image_path);
+                const sentImg = await sock.sendMessage(targetJid, {
+                    image: imgBuffer,
+                    caption: message || undefined
+                });
+                if (sentImg?.key?.id) {
+                    botSentMsgIds.add(sentImg.key.id);
+                }
+                console.log(`[WA Bridge] Image sent to ${targetJid}`);
+            } catch (err) {
+                console.error('[WA Bridge] Error sending image:', err);
+            }
+        } else if (message) {
+            // 2. Kirim Pesan Teks biasa jika tidak ada gambar
+            const sent = await sock.sendMessage(targetJid, { text: message });
             if (sent?.key?.id) {
                 botSentMsgIds.add(sent.key.id);
             }
-            console.log(`[WA Bridge] Text sent to ${jid}`);
+            console.log(`[WA Bridge] Text sent to ${targetJid}`);
         }
 
-        // 2. Kirim Audio / Voice Note jika ada
+        // 3. Kirim Audio / Voice Note jika ada
         if (audio_path && fs.existsSync(audio_path)) {
             const tempOgg = path.join(__dirname, `out_${Date.now()}.ogg`);
             try {
@@ -228,7 +634,7 @@ app.post('/send', async (req, res) => {
                 execSync(`ffmpeg -y -i "${audio_path}" -c:a libopus -b:a 32k -vn "${tempOgg}"`, { stdio: 'ignore' });
                 if (fs.existsSync(tempOgg)) {
                     const audioBuffer = fs.readFileSync(tempOgg);
-                    const sentAudio = await sock.sendMessage(jid, {
+                    const sentAudio = await sock.sendMessage(targetJid, {
                         audio: audioBuffer,
                         mimetype: 'audio/ogg; codecs=opus',
                         ptt: true // Real voice note waveform!
@@ -236,7 +642,7 @@ app.post('/send', async (req, res) => {
                     if (sentAudio?.key?.id) {
                         botSentMsgIds.add(sentAudio.key.id);
                     }
-                    console.log(`[WA Bridge] Native Voice Note sent to ${jid}`);
+                    console.log(`[WA Bridge] Native Voice Note sent to ${targetJid}`);
                 }
             } catch (err) {
                 console.error('[WA Bridge] Error sending native voice note:', err);
@@ -254,7 +660,17 @@ app.post('/send', async (req, res) => {
     }
 });
 
-// 3. Logout / Reset Sesi Endpoint
+// 3. Contacts List Endpoint
+app.get('/contacts', (req, res) => {
+    const uniqueMap = new Map();
+    for (const item of contactsStore.values()) {
+        if (item && item.phone) uniqueMap.set(item.phone, item);
+    }
+    const list = Array.from(uniqueMap.values());
+    res.json({ status: true, count: list.length, contacts: list });
+});
+
+// 4. Logout / Reset Sesi Endpoint
 app.post('/logout', async (req, res) => {
     try {
         if (sock) {

@@ -1,0 +1,92 @@
+================================================================================
+          MAHIRU ASSISTANT (椎名 真昼) — ROMANCE TO-DO & COMPANION REMINDER
+================================================================================
+Lokasi Project Baru:
+  C:\Users\User\Documents\Projects\To do list and reminder\new app(mahiru)\
+
+Struktur File:
+  - backend/              : Server FastAPI, Mahiru Adaptive Engine, WhatsApp & Discord Worker
+  - frontend/             : Web UI Romance Warm Imut (Non-AI Slop, Cozy Aesthetic)
+  - frontend/assets/      : Foto resmi Mahiru Shiina (Official Anime & LN Hanekoto)
+  - apk/MahiruAssistant.apk : File APK Android siap install ke HP (Ikon & Nama Mahiru)
+  - android/TaskFlowApp   : Source code Android Studio (siap compile kapan saja)
+  - START_MAHIRU.bat      : Script 1-klik untuk menyalakan server Mahiru di Laptop
+  - todo_app.db           : Database SQLite (Token WhatsApp & Nomor HP sudah tersimpan)
+
+================================================================================
+1. KARAKTER & EKSPRESI DINAMIS MAHIRU SHIINA (お隣の天使様)
+================================================================================
+Mahiru memanggilmu "Sayang" dan menyesuaikan nada bicara serta ekspresinya
+secara otomatis berdasarkan tingkat urgensi dan batas waktu tugasmu:
+
+  1. Jangka Panjang (> 3 Hari lagi) — [🌸 Santai & Lembut]:
+     - Panggilan: "Sayang, ini ada tugas yang masih santai untuk dicicil ya~"
+     - Ekspresi: Mahiru tersenyum anggun menyatukan kedua tangan di dada (Tenshi-sama).
+     - Nada: Lembut, tidak membebani, menyarankan cicil pelan sambil minum teh.
+
+  2. Menjelang Hari-H (1 s/d 3 Hari lagi) — [🍵 Cek Progres & Perhatian]:
+     - Panggilan: "Sayang, gimana progres tugas ini? Tinggal X waktu lagi..."
+     - Ekspresi: Mahiru memegang payung, menatap dengan mata amber hangat dan perhatian.
+     - Nada: Mengingatkan makan teratur, jangan begadang, dan cicil separuh tugas.
+
+  3. Hari-H (6 s/d 24 Jam lagi) — [✨ Batas Waktu Hari Ini]:
+     - Panggilan: "Sayang, hari ini batas waktu tugas ini ya!"
+     - Ekspresi: Mahiru penuh perhatian menyemangati fokus.
+     - Nada: Meyakinkan kamu pasti bisa bereskan sebelum malam agar pikiran tenang.
+
+  4. Waktu Mepet (1 s/d 6 Jam lagi) — [😣 Mulai Ngambek & Pout]:
+     - Panggilan: "Ih sayang! Kok belum beres juga sih?! Tinggal X jam lagi lho..."
+     - Ekspresi: Mahiru pout imut mengerucutkan bibir, tangan di dada agak cemberut.
+     - Nada: Mulai cemas, meminta singkirkan distraksi. "Kalau nggak beres, aku ngambek!"
+
+  5. Menit Terakhir (< 1 Jam / Detik Kritis) — [🚨 Panik Imut & Alarm Keras]:
+     - Panggilan: "SAYANG!! WAKTU TINGGAL HITUNGAN MENIT!! BURUAN!! 😱"
+     - Ekspresi: Mahiru mata membulat kaget, napas tercekat panik (Alert Mode).
+     - Nada: Sangat mendesak, "Jangan bikin Mahiru nangis atau panik ya sayang, beresin sekarang!"
+
+  6. Terlewat / Overdue — [🥺💔 Merajuk / Ngambek Berat]:
+     - Panggilan: "Hmph! Tuh kan terlewat... Sayang bandel banget! 🧸"
+     - Ekspresi: Mahiru memeluk boneka beruang sambil memalingkan muka merajuk.
+     - Nada: Sedih dan cemberut tapi setia menunggu di sampingmu sampai tuntas.
+
+  7. Semua Tugas Selesai — [🥰 Bangga Banget]:
+     - Panggilan: "Wahh hebat banget sayangku! Semua tugas sudah beres! 🎉💖"
+     - Ekspresi: Mahiru tersenyum lebar bahagia dengan pipi merona cerah.
+
+================================================================================
+2. CARA MENJALANKAN SERVER MAHIRU DI LAPTOP (1 KLIK)
+================================================================================
+Cukup double-click file:
+  C:\Users\User\Documents\Projects\To do list and reminder\new app(mahiru)\START_MAHIRU.bat
+
+Server akan menyala dan otomatis membuka browser laptop ke:
+  http://localhost:8000
+
+================================================================================
+3. CARA INSTALL KE HP & SINKRONISASI
+================================================================================
+PILIHAN A — Install APK Mahiru Assistant (Rekomendasi):
+Tinggal kirim / copy file ini ke HP kamu lalu install:
+  C:\Users\User\Documents\Projects\To do list and reminder\new app(mahiru)\apk\MahiruAssistant.apk
+(Aplikasi ini sudah berlogo Mahiru dan otomatis terhubung ke Tailscale 100.89.31.33:8000).
+
+PILIHAN B — Browser HP:
+Buka Chrome / Safari di HP (pastikan Tailscale HP aktif):
+  http://100.89.31.33:8000
+Lalu klik "Tambahkan ke Layar Utama" (Add to Home Screen).
+
+================================================================================
+4. CARA SETUP DISCORD WEBHOOK (Langkah demi Langkah)
+================================================================================
+Agar Mahiru bisa mengirimkan pesan pengingat yang imut lengkap dengan foto profil
+Mahiru di channel Discord kamu:
+
+1. Buka aplikasi Discord di Laptop.
+2. Pilih server kamu > klik kanan pada channel text yang mau dipakai (misal #reminder atau #tugas) > klik "Edit Channel" (ikon roda gigi ⚙️).
+3. Pilih menu "Integrations" (Integrasi) di sebelah kiri.
+4. Klik "Webhooks" > lalu klik tombol "New Webhook" (atau "Buat Webhook").
+5. Klik tombol "Copy Webhook URL".
+6. Buka aplikasi Mahiru di browser (http://localhost:8000) > klik tombol "Pengaturan Mahiru" di pojok kanan atas.
+7. Paste URL tadi ke kolom "URL Webhook Channel Discord".
+8. Klik tombol "Test Kirim Discord". Mahiru akan langsung mengirim pesan sambutan perdananya ke Discord kamu!
+9. Klik "Simpan Pengaturan".

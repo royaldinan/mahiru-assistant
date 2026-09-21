@@ -1,0 +1,12 @@
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="dark_bg">#FF161115</color>
+    <color name="dark_card">#FF221920</color>
+    <color name="rose_500">#FFF43F5E</color>
+    <color name="rose_400">#FFFB7185</color>
+    <color name="gold_amber">#FFF5B971</color>
+    <color name="indigo_500">#FFF43F5E</color>
+    <color name="indigo_600">#FFE11D48</color>
+    <color name="emerald_500">#FF10B981</color>
+</resources>

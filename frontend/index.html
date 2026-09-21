@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mahiru Assistant — Asisten Pengingat & To-Do List</title>
+  <title>Mahiru OS — Intelligent Companion & Workstation</title>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -13,22 +13,24 @@
       theme: {
         extend: {
           colors: {
+            canvas: '#08090d',
+            shell: '#0c0e14',
+            surface: {
+              50: '#11141d',
+              100: '#151924',
+              200: '#1a1f2e',
+              300: '#22283a'
+            },
             mahiru: {
-              50: '#fff1f2',
-              100: '#ffe4e6',
-              200: '#fecdd3',
-              300: '#fda4af',
-              400: '#fb7185',
-              500: '#f43f5e',
-              600: '#e11d48',
-              700: '#be123c',
-              gold: '#f5b971',
-              amber: '#d97736',
-              cream: '#fff4f2',
-              card: '#221920',
-              surface: '#2b1f28',
-              border: 'rgba(251, 113, 133, 0.18)',
-              bg: '#161115'
+              sakura: '#fb7185',
+              rose: '#f43f5e',
+              glow: 'rgba(251, 113, 133, 0.15)'
+            },
+            telemetry: {
+              cyan: '#38bdf8',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+              flame: '#ef4444'
             }
           }
         }
@@ -41,34 +43,137 @@
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 
   <style>
+    *, *:before, *:after {
+      box-sizing: border-box;
+    }
+    html, body {
+      overflow-x: hidden !important;
+      max-width: 100vw !important;
+      width: 100% !important;
+    }
     body {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      background-color: #161115;
-      color: #FFF4F2;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0e0b11;
+      color: #fcf8f7;
       -webkit-tap-highlight-color: transparent;
-      background-image: 
-        radial-gradient(ellipse at 50% 0%, rgba(251, 113, 133, 0.12) 0%, transparent 65%),
-        radial-gradient(ellipse at 100% 100%, rgba(245, 185, 113, 0.08) 0%, transparent 50%);
-      background-attachment: fixed;
+      letter-spacing: -0.01em;
     }
     .jp-font {
       font-family: 'Zen Maru Gothic', sans-serif;
+      letter-spacing: 0.02em;
     }
-    .glass-panel {
-      background: rgba(34, 25, 32, 0.82);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(251, 113, 133, 0.18);
+    .hud-mono {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      letter-spacing: 0.03em;
     }
-    .glass-card {
-      background: rgba(43, 31, 40, 0.75);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(251, 113, 133, 0.15);
+    
+    /* Warm Velvet Studio Surfaces (Color Hunt Dark Romance Inspired) */
+    .studio-panel {
+      background: #15101a;
+      border: 1px solid rgba(244, 114, 182, 0.12);
+      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 230, 240, 0.07);
     }
+    .studio-card {
+      background: #1c1523;
+      border: 1px solid rgba(244, 114, 182, 0.1);
+      box-shadow: 0 6px 20px -4px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 230, 240, 0.06);
+    }
+    .studio-card:hover {
+      border-color: rgba(244, 114, 182, 0.22);
+    }
+    
+    /* Tactile Keycap Buttons with Warm Specular Highlight */
+    .keycap-btn {
+      background: linear-gradient(180deg, #221a2a 0%, #18131e 100%);
+      border: 1px solid rgba(244, 114, 182, 0.14);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 235, 245, 0.08);
+      transition: all 0.15s ease;
+    }
+    .keycap-btn:hover {
+      background: linear-gradient(180deg, #2a2034 0%, #1e1726 100%);
+      border-color: rgba(244, 114, 182, 0.28);
+      color: #ffffff;
+    }
+    .keycap-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Universal Mobile & Desktop Fullscreen for CCTV Monitor */
+    .cctv-fullscreen-overlay {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 99999 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      background: #000000 !important;
+      border-radius: 0 !important;
+      border: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+    }
+    .cctv-fullscreen-overlay img {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain !important;
+    }
+
+    /* Primary Accent Button (Mahiru Signature) */
+    .primary-btn {
+      background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: all 0.15s ease;
+    }
+    .primary-btn:hover {
+      background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%);
+      box-shadow: 0 6px 18px rgba(225, 29, 72, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    /* Visual Novel Japanese Dialogue Box */
+    .vn-dialogue-box {
+      background: linear-gradient(135deg, rgba(30, 20, 28, 0.95), rgba(18, 15, 22, 0.98));
+      border: 1px solid rgba(251, 113, 133, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px -8px rgba(0, 0, 0, 0.6);
+    }
+
+    /* CCTV Surveillance Monitor Scanlines */
+    .cctv-scanline {
+      background: linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0),
+        rgba(255, 255, 255, 0) 50%,
+        rgba(0, 0, 0, 0.35) 50%,
+        rgba(0, 0, 0, 0.35)
+      );
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+
+    /* Soundwave Visualizer Bars */
+    @keyframes soundwave {
+      0%, 100% { height: 3px; }
+      50% { height: 14px; }
+    }
+    .soundwave-bar {
+      width: 2.5px;
+      background: #fb7185;
+      border-radius: 999px;
+      animation: soundwave 1s ease-in-out infinite;
+    }
+    .soundwave-bar:nth-child(2) { animation-delay: 0.2s; }
+    .soundwave-bar:nth-child(3) { animation-delay: 0.4s; }
+    .soundwave-bar:nth-child(4) { animation-delay: 0.15s; }
+
+    /* Custom Scrollbar */
     .custom-scroll::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -77,661 +182,1029 @@
       background: rgba(0, 0, 0, 0.2);
     }
     .custom-scroll::-webkit-scrollbar-thumb {
-      background: rgba(251, 113, 133, 0.25);
+      background: rgba(255, 255, 255, 0.1);
       border-radius: 999px;
     }
     .custom-scroll::-webkit-scrollbar-thumb:hover {
-      background: rgba(251, 113, 133, 0.45);
+      background: rgba(255, 255, 255, 0.2);
     }
-    @keyframes poutPulse {
-      0%, 100% { box-shadow: 0 0 16px rgba(244, 63, 94, 0.3); }
-      50% { box-shadow: 0 0 28px rgba(244, 63, 94, 0.65); }
+
+    /* Shutter Flash */
+    @keyframes flashShutter {
+      0% { opacity: 0.9; }
+      100% { opacity: 0; }
     }
-    .pulse-pout {
-      animation: poutPulse 2s infinite;
+  
+    /* ========================================================================= */
+    /* MAHIRU COZY CREAM THEME (TENSHI-SAMA SIGNATURE)                           */
+    /* Inspired by Color Hunt Warm Cream & Rose Palettes                         */
+    /* ========================================================================= */
+    body.theme-cream {
+      background-color: #fcf9f5 !important;
+      background-image: radial-gradient(at 0% 0%, rgba(251, 113, 133, 0.08) 0px, transparent 50%),
+                        radial-gradient(at 100% 100%, rgba(245, 158, 11, 0.06) 0px, transparent 50%) !important;
+      color: #2e1e28 !important;
     }
-    @keyframes gentleFloat {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-4px); }
+    body.theme-cream header {
+      background: #ffffff !important;
+      border-bottom: 1px solid rgba(244, 114, 182, 0.22) !important;
+      box-shadow: 0 4px 20px -4px rgba(244, 114, 182, 0.12) !important;
     }
-    .float-gentle {
-      animation: gentleFloat 4s ease-in-out infinite;
+    body.theme-cream nav {
+      background: #fff2f5 !important;
+      border: 1px solid rgba(244, 114, 182, 0.25) !important;
     }
+    body.theme-cream .studio-panel {
+      background: #ffffff !important;
+      border: 1px solid rgba(244, 114, 182, 0.22) !important;
+      box-shadow: 0 10px 30px -4px rgba(244, 114, 182, 0.12), 0 4px 12px rgba(0, 0, 0, 0.02) !important;
+    }
+    body.theme-cream .studio-card {
+      background: #fffafa !important;
+      border: 1px solid rgba(244, 114, 182, 0.18) !important;
+      box-shadow: 0 4px 16px -2px rgba(244, 114, 182, 0.08), 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+    }
+    body.theme-cream .studio-card:hover {
+      border-color: rgba(244, 114, 182, 0.38) !important;
+      background: #ffffff !important;
+    }
+    body.theme-cream .keycap-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #fff1f4 100%) !important;
+      border: 1px solid rgba(244, 114, 182, 0.28) !important;
+      color: #38232e !important;
+      box-shadow: 0 2px 4px rgba(244, 114, 182, 0.12), inset 0 1px 0 #ffffff !important;
+    }
+    body.theme-cream .keycap-btn:hover {
+      background: linear-gradient(180deg, #fff5f7 0%, #ffe4eb 100%) !important;
+      border-color: rgba(244, 114, 182, 0.45) !important;
+      color: #20111a !important;
+    }
+    body.theme-cream .keycap-btn:active {
+      background: #ffe4eb !important;
+      transform: translateY(1px);
+    }
+    body.theme-cream .text-white {
+      color: #2e1e28 !important;
+    }
+    body.theme-cream .text-neutral-400 {
+      color: #785d6e !important;
+    }
+    body.theme-cream .text-neutral-300 {
+      color: #4a3442 !important;
+    }
+    body.theme-cream .text-neutral-500 {
+      color: #9d8594 !important;
+    }
+    body.theme-cream input,
+    body.theme-cream textarea,
+    body.theme-cream select,
+    body.theme-cream .bg-black\/40,
+    body.theme-cream .bg-black\/50,
+    body.theme-cream .bg-black\/60 {
+      background-color: #ffffff !important;
+      border-color: rgba(244, 114, 182, 0.25) !important;
+      color: #2e1e28 !important;
+    }
+    body.theme-cream input::placeholder,
+    body.theme-cream textarea::placeholder {
+      color: #a893a0 !important;
+    }
+    body.theme-cream input:focus,
+    body.theme-cream textarea:focus,
+    body.theme-cream select:focus {
+      border-color: #fb7185 !important;
+      box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.18) !important;
+    }
+    body.theme-cream .vn-dialogue-box {
+      background: linear-gradient(135deg, #fff5f7 0%, #fff0f3 100%) !important;
+      border: 1px solid rgba(251, 113, 133, 0.35) !important;
+      box-shadow: 0 8px 24px -4px rgba(251, 113, 133, 0.15) !important;
+    }
+    body.theme-cream .vn-dialogue-box * {
+      color: #2e1e28;
+    }
+    body.theme-cream .primary-btn,
+    body.theme-cream .primary-btn *,
+    body.theme-cream [class*="bg-rose-"],
+    body.theme-cream [class*="bg-rose-"] *,
+    body.theme-cream [class*="bg-gradient-"] *,
+    body.theme-cream #cctvExitFsBtn * {
+      color: #ffffff !important;
+    }
+    body.theme-cream #cctvMonitorContainer {
+      background-color: #0c0a0e !important;
+    }
+    body.theme-cream #cctvHudClock {
+      color: #d97706 !important;
+    }
+
   </style>
 </head>
-<body class="min-h-screen flex flex-col pb-24 md:pb-10 selection:bg-rose-500 selection:text-white">
 
-  <!-- TOP NAVBAR -->
-  <header class="sticky top-0 z-30 glass-panel border-b border-rose-500/20 px-4 lg:px-8 py-3.5 shadow-xl">
-    <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
-      
-      <!-- Brand Logo & Mahiru Avatar -->
-      <div class="flex items-center gap-3 cursor-pointer" onclick="sapaMahiru('poke')">
+<body class="theme-cream min-h-screen flex flex-col antialiased selection:bg-rose-500/30 selection:text-white">
+
+  <!-- ========================================================================= -->
+  <!-- 1. TOP APP BAR (WORKSTATION HEADER - 56px) -->
+  <!-- ========================================================================= -->
+  <header class="sticky top-0 z-40 w-full bg-[#0a0c12]/90 backdrop-blur-md border-b border-white/[0.07] px-4 sm:px-6 h-14 flex items-center justify-between">
+    
+    <!-- Left: Brand Identity & Telemetry Chip -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 cursor-pointer" onclick="sapaMahiru('cheer')">
         <div class="relative">
-          <img src="/static/assets/mahiru_avatar.png" id="navAvatar" alt="Mahiru Shiina" 
-               class="w-11 h-11 rounded-2xl object-cover border-2 border-rose-400/40 shadow-md shadow-rose-500/20 float-gentle" />
-          <span class="absolute -bottom-1 -right-1 text-xs">🌸</span>
+          <img id="navAvatar" src="/static/assets/mahiru_avatar.png" alt="Mahiru" class="w-8 h-8 rounded-full object-cover border border-rose-500/40 shadow-sm" />
+          <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0a0c12]"></span>
         </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="font-black text-lg md:text-xl tracking-tight bg-gradient-to-r from-rose-200 via-pink-100 to-amber-200 bg-clip-text text-transparent">
-              Mahiru Assistant
-            </h1>
-            <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
-              天使様 💕
-            </span>
+        <div class="hidden sm:flex flex-col">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-black tracking-wider text-white">MAHIRU</span>
+            <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-white/[0.08] text-neutral-300 border border-white/[0.08]">v2.4</span>
           </div>
-          <p class="text-xs text-rose-200/60 hidden sm:block">Asisten Pribadi • Pengingat Cerdas WhatsApp & Discord</p>
+          <span class="text-[10px] text-neutral-400 font-mono tracking-tight">Desktop Agent // Tailscale</span>
         </div>
       </div>
 
-      <!-- Sync Status Badge & Action Buttons -->
-      <div class="flex items-center gap-2 sm:gap-3">
-        
-        <!-- Local / Tailscale IP Badge -->
-        <div id="syncBadge" onclick="openSyncModal()" class="cursor-pointer group flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/25 transition text-xs">
-          <span class="relative flex h-2 w-2">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
-          </span>
-          <span class="text-rose-200 font-mono text-[11px] hidden md:inline" id="ipBadgeText">100.89.31.33:8000</span>
-          <span class="text-rose-300 font-medium md:hidden">Tersinkron</span>
-          <i data-lucide="smartphone" class="w-3.5 h-3.5 text-rose-400/70 group-hover:text-rose-200 transition"></i>
-        </div>
-
-        <!-- Settings Button -->
-        <button onclick="openSettingsModal()" class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 text-rose-200 hover:text-white border border-rose-500/25 transition flex items-center gap-1.5 text-xs font-semibold shadow-sm">
-          <i data-lucide="settings" class="w-4 h-4 text-rose-400"></i>
-          <span class="hidden sm:inline">Pengaturan Mahiru</span>
-        </button>
-
-        <!-- New Task Button -->
-        <button onclick="openTaskModal()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white transition flex items-center gap-1.5 text-xs font-bold shadow-lg shadow-rose-500/25 active:scale-95">
-          <i data-lucide="heart" class="w-4 h-4 fill-white/20 stroke-[2.5]"></i>
-          <span>Buat Tugas Baru</span>
-        </button>
+      <!-- Hardware Telemetry Pills (Desktop) -->
+      <div class="hidden md:flex items-center gap-2 pl-3 border-l border-white/[0.08] text-[11px] font-mono">
+        <span class="px-2 py-0.5 rounded-md bg-white/[0.04] text-neutral-300 border border-white/[0.06] flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>RTX 3050 RVC</span>
+        </span>
+        <span class="px-2 py-0.5 rounded-md bg-white/[0.04] text-neutral-300 border border-white/[0.06] flex items-center gap-1.5">
+          <span id="remoteBattery" class="text-white font-bold">--%</span>
+          <span id="remoteCharging" class="text-[10px] text-neutral-400">🔋</span>
+        </span>
       </div>
-
     </div>
+
+    <!-- Center: Segmented Pill View Controller (Linear Style) -->
+    <nav class="flex items-center p-1 rounded-xl bg-black/50 border border-white/[0.08] shadow-inner text-xs">
+      <button id="navTabTasks" onclick="switchView('tasks')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white/[0.12] text-white font-semibold text-xs transition border border-white/[0.15] shadow-sm">
+        <i data-lucide="check-square" class="w-3.5 h-3.5 text-rose-400"></i>
+        <span>Tugas</span>
+      </button>
+      <button id="navTabRemote" onclick="switchView('remote')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-neutral-400 hover:text-white font-medium text-xs transition">
+        <i data-lucide="monitor" class="w-3.5 h-3.5 text-cyan-400"></i>
+        <span>Studio & CCTV</span>
+      </button>
+      <button id="navTabChat" onclick="switchView('chat')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-neutral-400 hover:text-white font-medium text-xs transition">
+        <i data-lucide="message-square" class="w-3.5 h-3.5 text-pink-400"></i>
+        <span>Mahiru Chat</span>
+      </button>
+    </nav>
+
+    <!-- Right: Utility Deck & Status -->
+    <div class="flex items-center gap-2">
+      <!-- WA Status Badge -->
+      <button onclick="openSettingsModal()" id="waStatusBadge" class="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-emerald-300 text-[11px] font-mono flex items-center gap-1.5 transition" title="Pengaturan WhatsApp Bridge">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+        <span class="hidden sm:inline">WA: 085183250750</span>
+        <span class="sm:hidden">WA</span>
+      </button>
+
+      <!-- Sync / Tailscale Modal Trigger -->
+      <button onclick="openSyncModal()" class="p-1.5 rounded-lg keycap-btn text-neutral-300 hover:text-white" title="Info Jaringan & Tailscale">
+        <i data-lucide="network" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Theme Toggle (Tenshi Cream <-> Dusk Twilight) -->
+      <button onclick="toggleTheme()" id="themeToggleBtn" class="p-1.5 rounded-lg keycap-btn text-amber-500 hover:text-amber-600" title="Ganti Tema (🌸 Tenshi Cream / 🌙 Twilight)">
+        <i id="themeIcon" data-lucide="sun" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Settings Trigger -->
+      <button onclick="openSettingsModal()" class="p-1.5 rounded-lg keycap-btn text-neutral-300 hover:text-white" title="Pengaturan Sistem">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+      </button>
+    </div>
+
   </header>
 
-  <!-- MAIN WRAPPER -->
-  <main class="max-w-7xl mx-auto px-4 lg:px-8 pt-5 w-full flex-1">
+  <!-- ========================================================================= -->
+  <!-- 2. MAIN WORKSPACE CONTENT -->
+  <!-- ========================================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-24 md:pb-8">
 
-    <!-- MAHIRU COMPANION HERO WIDGET -->
-    <div class="glass-panel p-5 rounded-3xl mb-6 border border-rose-500/25 shadow-2xl relative overflow-hidden">
-      <div class="absolute -right-16 -top-16 w-56 h-56 bg-rose-500/10 rounded-full blur-3xl pointer-events-none"></div>
-      <div class="absolute -left-16 -bottom-16 w-56 h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-      <div class="flex flex-col md:flex-row items-center gap-5 relative z-10">
+    <!-- ======================================================================= -->
+    <!-- VIEW A: TUGAS & ROMANCE TO-DO MATRIX -->
+    <!-- ======================================================================= -->
+    <div id="tasksView" class="space-y-6">
+      
+      <div class="lg:grid lg:grid-cols-12 lg:gap-6 space-y-6 lg:space-y-0">
         
-        <!-- Mahiru Expression Portrait -->
-        <div class="relative shrink-0 cursor-pointer group" onclick="sapaMahiru('poke')" title="Sentuh Mahiru untuk interaksi~">
-          <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-rose-400/50 shadow-xl shadow-rose-900/40 relative">
-            <img id="mahiruExpressionImg" src="/static/assets/mahiru_welcome.jpg" alt="Ekspresi Mahiru"
-                 class="w-full h-full object-cover object-top transition duration-500 group-hover:scale-105" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"></div>
+        <!-- LEFT COLUMN: MAHIRU COMPANION & FILTER MATRIX (Col 1-4) -->
+        <div class="lg:col-span-4 xl:col-span-3 space-y-4">
+          
+          <!-- Mahiru Companion Expressive Card -->
+          <div class="studio-card p-4 rounded-2xl relative overflow-hidden group">
+            <div class="flex items-start gap-3.5">
+              <div class="relative shrink-0 cursor-pointer" onclick="sapaMahiru('cheer')">
+                <img id="mahiruExpressionImg" src="/static/assets/mahiru_welcome.jpg" alt="Mahiru" class="w-14 h-14 rounded-2xl object-cover border border-rose-500/30 shadow-md group-hover:scale-105 transition" />
+                <span id="mahiruMoodBadge" class="absolute -bottom-1 -right-1 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-rose-500 text-white border border-rose-300 shadow">Ceria</span>
+              </div>
+              <div class="space-y-1">
+                <div class="flex items-center gap-1.5">
+                  <h3 class="text-xs font-bold text-white">Mahiru Shiina</h3>
+                  <span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-mono">CV: 石見舞菜香</span>
+                </div>
+                <p id="mahiruDialogue" class="text-[11px] text-neutral-300 italic line-clamp-3 leading-relaxed">
+                  "Semangat belajarnya hari ini ya, sayang! Mahiru selalu menemani kamu di sini... 💕"
+                </p>
+              </div>
+            </div>
+
+            <!-- Quick Companion Triggers -->
+            <div class="grid grid-cols-4 gap-1.5 pt-3 mt-3 border-t border-white/[0.06] text-[10px]">
+              <button onclick="sapaMahiru('cheer')" class="p-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 text-center transition">🌸 Sapa</button>
+              <button onclick="sapaMahiru('pout')" class="p-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 text-center transition">🥺 Merajuk</button>
+              <button onclick="sapaMahiru('praise')" class="p-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 text-center transition">✨ Puji</button>
+              <button onclick="sapaMahiru('tea')" class="p-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 text-center transition">🍵 Teh</button>
+            </div>
           </div>
-          <span id="mahiruMoodBadge" class="absolute -bottom-2 -right-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white shadow border border-rose-300/40">
-            🌸 Siap Menemani
-          </span>
+
+          <!-- Add Task Primary Button -->
+          <button onclick="openTaskModal()" class="w-full primary-btn py-3 px-4 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>+ Catat Tugas Baru</span>
+          </button>
+
+          <!-- Quick Stats Pills -->
+          <div class="grid grid-cols-4 gap-1.5 text-center text-xs">
+            <div class="studio-card p-2 rounded-xl">
+              <span class="text-[9px] text-neutral-400 block font-mono">TERTUNDA</span>
+              <span id="statPending" class="text-sm font-extrabold text-amber-400 font-mono">0</span>
+            </div>
+            <div class="studio-card p-2 rounded-xl">
+              <span class="text-[9px] text-neutral-400 block font-mono">URGENT</span>
+              <span id="statUrgent" class="text-sm font-extrabold text-rose-400 font-mono">0</span>
+            </div>
+            <div class="studio-card p-2 rounded-xl">
+              <span class="text-[9px] text-neutral-400 block font-mono">TERLEWAT</span>
+              <span id="statOverdue" class="text-sm font-extrabold text-red-500 font-mono">0</span>
+            </div>
+            <div class="studio-card p-2 rounded-xl">
+              <span class="text-[9px] text-neutral-400 block font-mono">SELESAI</span>
+              <span id="statCompleted" class="text-sm font-extrabold text-emerald-400 font-mono">0</span>
+            </div>
+          </div>
+
+          <!-- Category Matrix Filter -->
+          <div class="studio-card p-3.5 rounded-2xl space-y-2.5">
+            <span class="text-[10px] font-mono text-neutral-400 tracking-wider uppercase block">Kategori Tema</span>
+            <div class="flex flex-wrap gap-1.5 text-xs" id="themeFilterContainer">
+              <button onclick="setThemeFilter('Semua')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.12] text-white font-semibold text-[11px] border border-white/[0.1]">Semua</button>
+              <button onclick="setThemeFilter('Kuliah')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">🎓 Kuliah</button>
+              <button onclick="setThemeFilter('Skripsi')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">📚 Skripsi</button>
+              <button onclick="setThemeFilter('Project')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💻 Project</button>
+              <button onclick="setThemeFilter('Pekerjaan')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💼 Pekerjaan</button>
+              <button onclick="setThemeFilter('Pribadi')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💌 Pribadi</button>
+            </div>
+          </div>
+
+          <!-- Priority Filter Matrix -->
+          <div class="studio-card p-3.5 rounded-2xl space-y-2">
+            <span class="text-[10px] font-mono text-neutral-400 tracking-wider uppercase block">Tingkat Prioritas</span>
+            <select id="priorityFilterSelect" onchange="fetchTasks()" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/[0.08] text-neutral-200 text-xs focus:outline-none focus:border-white/[0.2]">
+              <option value="0">Semua Prioritas</option>
+              <option value="4">🔴 P4 - Darurat / Mepet</option>
+              <option value="3">🟠 P3 - Penting</option>
+              <option value="2">🟡 P2 - Sedang</option>
+              <option value="1">🌸 P1 - Santai</option>
+            </select>
+          </div>
+
         </div>
 
-        <!-- Mahiru Speech Bubble & Dialog -->
-        <div class="flex-1 text-center md:text-left space-y-2">
-          <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
-            <h2 class="text-sm font-bold text-rose-300 tracking-wide flex items-center gap-1.5">
-              <span>椎名 真昼 • Mahiru Shiina</span>
-              <span class="text-xs text-rose-400/80 jp-font">(お隣の天使様)</span>
-            </h2>
-            <span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-medium" id="mahiruSubBadge">
-              Asisten Setia Sayang 💕
+        <!-- RIGHT COLUMN: TASK FEED & SEARCH (Col 5-12) -->
+        <div class="lg:col-span-8 xl:col-span-9 space-y-4">
+          
+          <!-- Search Bar & Status Pills -->
+          <div class="studio-card p-3 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+            <div class="relative flex-1 min-w-[220px]">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"></i>
+              <input type="text" id="searchInput" oninput="debounceFetch()" placeholder="Cari tugas, mata kuliah, deadline..." 
+                class="w-full pl-9 pr-4 py-2 rounded-xl bg-black/40 border border-white/[0.08] text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white/[0.2] transition" />
+            </div>
+
+            <!-- Status Filter Toggle -->
+            <div class="flex items-center p-0.5 rounded-xl bg-black/40 border border-white/[0.08] text-xs font-medium">
+              <button onclick="setStatusFilter('Semua')" id="statusBtnSemua" class="px-3 py-1.5 rounded-lg bg-white/[0.1] text-white font-semibold text-[11px]">Semua</button>
+              <button onclick="setStatusFilter('pending')" id="statusBtnPending" class="px-3 py-1.5 rounded-lg text-neutral-400 hover:text-white text-[11px]">Tertunda</button>
+              <button onclick="setStatusFilter('completed')" id="statusBtnCompleted" class="px-3 py-1.5 rounded-lg text-neutral-400 hover:text-white text-[11px]">Selesai</button>
+            </div>
+          </div>
+
+          <!-- Header Subtitle & Task Count -->
+          <div class="flex items-center justify-between px-1 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white tracking-wide">Daftar Komitmen & Tugas</span>
+              <span id="taskCountSubtitle" class="text-neutral-400 font-mono text-[11px]">(0 tugas)</span>
+            </div>
+            <button onclick="fetchTasks()" class="text-neutral-400 hover:text-white text-[11px] flex items-center gap-1 font-mono">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          <!-- Tasks Grid Container -->
+          <div id="tasksGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <!-- Dynamic task cards loaded via renderTasks() -->
+          </div>
+
+          <!-- Empty State -->
+          <div id="emptyState" class="hidden studio-card p-12 rounded-3xl text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center mx-auto text-neutral-400">
+              <i data-lucide="calendar-check" class="w-6 h-6"></i>
+            </div>
+            <h4 class="text-sm font-bold text-white">Tidak Ada Tugas yang Cocok</h4>
+            <p class="text-xs text-neutral-400 max-w-sm mx-auto">Semua tugas beres atau tidak ada data yang cocok dengan filter kamu saat ini.</p>
+            <button onclick="openTaskModal()" class="keycap-btn px-4 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Buat Tugas Sekarang</span>
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+    <!-- END VIEW A: TASKS -->
+
+    <!-- ======================================================================= -->
+    <!-- VIEW B: STUDIO REMOTE & CCTV COCKPIT -->
+    <!-- ======================================================================= -->
+    <div id="remoteView" class="hidden space-y-6">
+
+      <!-- 1. CCTV & SURVEILLANCE STUDIO MONITOR -->
+      <div class="studio-panel p-4 sm:p-5 rounded-3xl space-y-3.5">
+        
+        <!-- Header Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-pink-500/10 border border-pink-400/20 flex items-center justify-center text-pink-300 shrink-0">
+              <i data-lucide="video" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-xs sm:text-sm font-bold text-white truncate">Kamera CCTV Laptop</h3>
+                <span id="cctvBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-black/50 text-neutral-400 border border-white/[0.08] flex items-center gap-1.5 shrink-0">
+                  <span id="cctvDot" class="w-1.5 h-1.5 rounded-full bg-neutral-500"></span>
+                  <span id="cctvStatusText">Standby</span>
+                </span>
+              </div>
+              <p class="text-[10px] sm:text-[11px] text-neutral-400 font-mono truncate">DirectShow Hardware // HP Wide Vision HD</p>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button onclick="toggleCctvStream()" id="cctvToggleBtn" class="primary-btn px-3.5 sm:px-4 py-2 rounded-xl text-white font-bold text-xs flex items-center gap-1.5 active:scale-95">
+              <i data-lucide="play" class="w-3.5 h-3.5 fill-white"></i>
+              <span id="cctvToggleText">Mulai Live View</span>
+            </button>
+            <button onclick="takeCctvSnapshot()" class="keycap-btn p-2 rounded-xl text-white" title="Ambil Foto Snapshot">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+            </button>
+            <button id="cctvFullscreenBtn" onclick="toggleCctvFullscreen()" class="hidden keycap-btn p-2 rounded-xl text-cyan-300" title="Layar Penuh (Fullscreen)">
+              <i data-lucide="maximize" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Telemetry Status Bar (OUTSIDE VIDEO FRAME - Clean & Unobstructed!) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/40 border border-white/[0.06] text-[10px] sm:text-[11px] font-mono">
+          <div class="flex items-center gap-2 text-cyan-300 font-medium">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="tracking-wide">CAM-01 // HP WIDE VISION HD</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span id="cctvHudClock" class="text-amber-300 font-bold tracking-wider">--:--:-- WIB</span>
+            <span id="cctvLiveIndicator" class="hidden px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold tracking-wider animate-pulse">● LIVE 30 FPS</span>
+          </div>
+        </div>
+
+        <!-- Physical Bezel Monitor Screen (Clean View - No Text Obstructing Camera) -->
+        <div id="cctvMonitorContainer" class="relative w-full aspect-video rounded-2xl bg-[#06070a] border border-white/[0.1] overflow-hidden flex items-center justify-center shadow-2xl">
+          
+          <!-- Stream Video Element -->
+          <img id="cctvLiveImg" src="" alt="CCTV Stream" class="w-full h-full object-contain hidden relative z-10" />
+
+          <!-- Scanline Overlay -->
+          <div class="cctv-scanline absolute inset-0 z-20 pointer-events-none opacity-30"></div>
+
+          <!-- Shutter Flash -->
+          <div id="cctvShutterFlash" class="absolute inset-0 bg-white z-30 pointer-events-none opacity-0"></div>
+
+          <!-- Floating Exit Fullscreen Button (Only visible during fullscreen) -->
+          <button id="cctvExitFsBtn" onclick="toggleCctvFullscreen()" class="hidden absolute top-4 right-4 z-50 p-2.5 rounded-full bg-black/80 hover:bg-black text-white border border-white/30 shadow-xl transition active:scale-90" title="Keluar Layar Penuh">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Standby Placeholder -->
+          <div id="cctvPlaceholder" class="flex flex-col items-center justify-center p-6 text-center space-y-3 z-10">
+            <div class="w-14 h-14 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-neutral-400">
+              <i data-lucide="camera-off" class="w-7 h-7"></i>
+            </div>
+            <div class="space-y-1">
+              <p class="text-xs font-bold text-white tracking-wide">Kamera Pengawas Standby</p>
+              <p class="text-[11px] text-neutral-400 max-w-xs">Tekan "Mulai Live View" untuk mengaktifkan video feed langsung atau tombol kamera untuk snapshot.</p>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Snapshot Gallery Pill -->
+        <div id="cctvSnapshotBox" class="hidden studio-card p-3 rounded-2xl flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <img id="cctvSnapshotThumb" src="" alt="Snapshot" class="w-12 h-12 rounded-xl object-cover border border-white/[0.1] cursor-pointer hover:scale-105 transition" onclick="openImageLightbox(this.src)" />
+            <div>
+              <p class="text-xs font-bold text-white flex items-center gap-1.5">
+                <span>Foto Tangkapan Terakhir</span>
+                <span class="text-[9px] px-1.5 py-0.2 rounded bg-white/[0.08] text-neutral-300 font-mono">JPG</span>
+              </p>
+              <p class="text-[10px] text-neutral-400 font-mono" id="cctvSnapshotTime">Baru saja</p>
+            </div>
+          </div>
+          <a id="cctvDownloadBtn" href="" target="_blank" download="cctv_snapshot.jpg" class="keycap-btn px-3.5 py-1.5 rounded-xl text-white text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Unduh Foto</span>
+          </a>
+        </div>
+
+      </div>
+
+      <!-- 2. WORKSTATION COMMAND DECK (GRID) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        
+        <!-- Deck A: Browser & Window Navigation -->
+        <div class="studio-card p-4 sm:p-5 rounded-2xl space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-white flex items-center gap-2">
+              <i data-lucide="globe" class="w-4 h-4 text-cyan-400"></i>
+              <span>Browser & Tab Navigation</span>
+            </h4>
+            <span class="text-[10px] font-mono text-neutral-400">Chrome & Edge</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <button onclick="triggerLaptopAction('prev_tab')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+              <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
+              <span class="text-[11px]">Tab Mundur</span>
+              <span class="text-[9px] font-mono text-neutral-500">Ctrl+Shift+Tab</span>
+            </button>
+            <button onclick="triggerLaptopAction('next_tab')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+              <i data-lucide="arrow-right" class="w-4 h-4 text-cyan-400"></i>
+              <span class="text-[11px]">Tab Maju</span>
+              <span class="text-[9px] font-mono text-neutral-500">Ctrl+Tab</span>
+            </button>
+            <button onclick="triggerLaptopAction('alt_tab')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+              <i data-lucide="repeat" class="w-4 h-4 text-amber-400"></i>
+              <span class="text-[11px]">Ganti App</span>
+              <span class="text-[9px] font-mono text-neutral-500">Alt+Tab</span>
+            </button>
+            <button onclick="triggerLaptopAction('close_tab')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+              <i data-lucide="x" class="w-4 h-4 text-rose-400"></i>
+              <span class="text-[11px]">Tutup Tab</span>
+              <span class="text-[9px] font-mono text-neutral-500">Ctrl+W</span>
+            </button>
+          </div>
+
+          <!-- Quick Web Launchers -->
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-xs pt-1">
+            <button onclick="triggerLaptopAction('open_browser', 'google')" class="keycap-btn p-2 rounded-xl text-center">Google</button>
+            <button onclick="triggerLaptopAction('open_browser', 'youtube')" class="keycap-btn p-2 rounded-xl text-center">YouTube</button>
+            <button onclick="triggerLaptopAction('open_browser', 'github')" class="keycap-btn p-2 rounded-xl text-center">GitHub</button>
+            <button onclick="triggerLaptopAction('open_browser', 'anime')" class="keycap-btn p-2 rounded-xl text-center">Anime</button>
+            <button onclick="triggerLaptopAction('open_browser', '')" class="keycap-btn p-2 rounded-xl text-center text-cyan-300">Default</button>
+          </div>
+
+          <!-- Custom URL Input -->
+          <div class="flex items-center gap-2 pt-1">
+            <input type="text" id="customUrlInput" placeholder="Ketik URL (misal: chatgpt.com)..." 
+              class="flex-1 px-3.5 py-2 rounded-xl bg-black/40 border border-white/[0.08] text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white/[0.2]" />
+            <button onclick="openCustomUrl()" class="keycap-btn px-4 py-2 rounded-xl text-white font-semibold text-xs">
+              Buka
+            </button>
+          </div>
+        </div>
+
+        <!-- Deck B: Presentation, Canva & Display -->
+        <div class="studio-card p-4 sm:p-5 rounded-2xl space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-white flex items-center gap-2">
+              <i data-lucide="presentation" class="w-4 h-4 text-purple-400"></i>
+              <span>Canva & Presentasi Layar</span>
+            </h4>
+            <span class="text-[10px] font-mono text-neutral-400">Display Controls</span>
+          </div>
+
+          <!-- Canva Shortcuts -->
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <button onclick="triggerLaptopAction('switch_window', 'canva')" class="keycap-btn p-2.5 rounded-xl flex items-center justify-center gap-2">
+              <span>🎨 Fokus Canva</span>
+            </button>
+            <button onclick="triggerLaptopAction('canva_fullscreen')" class="keycap-btn p-2.5 rounded-xl flex items-center justify-center gap-2 text-cyan-300">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+              <span class="truncate">Canva Full</span><span class="text-[9px] text-neutral-400 font-mono hidden sm:inline">(Ctrl+Alt+P)</span>
+            </button>
+          </div>
+
+          <!-- PPT Slide Controls -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <button onclick="triggerLaptopAction('ppt_start')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+              <i data-lucide="play" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span class="text-[11px]">Mulai (F5)</span>
+            </button>
+            <button onclick="triggerLaptopAction('ppt_prev')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+              <i data-lucide="chevron-left" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span class="text-[11px]">Slide Prev</span>
+            </button>
+            <button onclick="triggerLaptopAction('ppt_next')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span class="text-[11px]">Slide Next</span>
+            </button>
+            <button onclick="triggerLaptopAction('fullscreen')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+              <i data-lucide="maximize" class="w-3.5 h-3.5 text-purple-400"></i>
+              <span class="text-[11px]">Layar (F11)</span>
+            </button>
+          </div>
+
+          <!-- Blank Screen (Power Saver) -->
+          <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
+            <button onclick="triggerLaptopAction('screen_off')" class="keycap-btn p-2 rounded-xl flex items-center justify-center gap-1.5 text-cyan-300">
+              <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+              <span>🌑 Matikan Layar</span>
+            </button>
+            <button onclick="triggerLaptopAction('screen_on')" class="keycap-btn p-2 rounded-xl flex items-center justify-center gap-1.5 text-amber-300">
+              <i data-lucide="sun" class="w-3.5 h-3.5"></i>
+              <span>☀️ Nyalakan Layar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Deck C: Audio, Media & Hardware Telemetry -->
+        <div class="studio-card p-4 sm:p-5 rounded-2xl space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-white flex items-center gap-2">
+              <i data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>
+              <span>Audio & Status Laptop</span>
+            </h4>
+            <span id="remoteStatusBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+              Online
             </span>
           </div>
 
-          <div class="p-3.5 rounded-2xl bg-black/25 border border-rose-500/20 text-rose-100 text-sm leading-relaxed shadow-inner">
-            <p id="mahiruDialogue" class="font-medium italic">
-              "Halo sayang! Mahiru siap nemenin kamu produktif hari ini. Ada tugas yang perlu Mahiru jagain?"
-            </p>
+          <!-- Hardware Gauges -->
+          <div class="grid grid-cols-3 gap-2 text-center text-xs font-mono">
+            <div class="p-2 rounded-xl bg-black/40 border border-white/[0.06]">
+              <span class="text-[9px] text-neutral-400 block">CPU LOAD</span>
+              <span id="remoteCpu" class="text-sm font-bold text-white">--%</span>
+            </div>
+            <div class="p-2 rounded-xl bg-black/40 border border-white/[0.06]">
+              <span class="text-[9px] text-neutral-400 block">RAM USAGE</span>
+              <span id="remoteRam" class="text-sm font-bold text-white">--%</span>
+            </div>
+            <div class="p-2 rounded-xl bg-black/40 border border-white/[0.06]">
+              <span class="text-[9px] text-neutral-400 block">VOICE ENGINE</span>
+              <span id="remoteRvc" class="text-xs font-bold text-rose-300">RTX 3050</span>
+            </div>
           </div>
 
-          <!-- Quick Romantic Interaction Actions -->
-          <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1 text-xs">
-            <button onclick="sapaMahiru('cheer')" class="px-3 py-1 rounded-xl bg-rose-900/40 hover:bg-rose-800/60 border border-rose-400/30 text-rose-200 transition flex items-center gap-1">
-              <span>🌸 Minta Semangat</span>
-            </button>
-            <button onclick="sapaMahiru('praise')" class="px-3 py-1 rounded-xl bg-amber-950/40 hover:bg-amber-900/60 border border-amber-400/30 text-amber-200 transition flex items-center gap-1">
-              <span>✨ Puji Mahiru</span>
-            </button>
-            <button onclick="sapaMahiru('poke')" class="px-3 py-1 rounded-xl bg-pink-950/40 hover:bg-pink-900/60 border border-pink-400/30 text-pink-200 transition flex items-center gap-1">
-              <span>🙈 Coel Mahiru</span>
-            </button>
+          <!-- Active Window Title -->
+          <div class="px-3 py-2 rounded-xl bg-black/30 border border-white/[0.06] text-[11px] font-mono text-neutral-300 truncate" id="remoteActiveWin">
+            Jendela Aktif: Desktop
+          </div>
+
+          <!-- Volume & Media Controls -->
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-[11px] sm:text-xs">
+            <button onclick="triggerLaptopAction('volume_down')" class="keycap-btn p-2 rounded-xl flex items-center justify-center gap-1">🔉 -5%</button>
+            <button onclick="triggerLaptopAction('volume_up')" class="keycap-btn p-2 rounded-xl flex items-center justify-center gap-1">🔊 +5%</button>
+            <button onclick="triggerLaptopAction('mute')" class="keycap-btn p-2 rounded-xl flex items-center justify-center gap-1">🔇 Mute</button>
+            <button onclick="triggerLaptopAction('play_pause')" class="keycap-btn p-2 rounded-xl flex items-center justify-center gap-1">⏯️ Play</button>
+            <button onclick="triggerLaptopAction('next_track')" class="keycap-btn p-2 rounded-xl flex items-center justify-center gap-1">⏭️ Next</button>
           </div>
         </div>
 
-        <!-- Quick Summary Stats Strip -->
-        <div class="grid grid-cols-2 gap-2.5 w-full md:w-auto shrink-0 pt-2 md:pt-0">
-          <div class="glass-card p-3 rounded-2xl text-center border-l-4 border-l-rose-500 min-w-[110px]">
-            <span class="text-[11px] text-rose-300/80 font-medium">Belum Beres</span>
-            <div class="text-xl font-extrabold text-white mt-0.5" id="statPending">0</div>
+        <!-- Deck D: Power & Command Terminal -->
+        <div class="studio-card p-4 sm:p-5 rounded-2xl space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-white flex items-center gap-2">
+              <i data-lucide="terminal" class="w-4 h-4 text-amber-400"></i>
+              <span>Terminal & Manajemen Daya</span>
+            </h4>
+            <span class="text-[10px] font-mono text-neutral-400">System Kernel</span>
           </div>
-          <div class="glass-card p-3 rounded-2xl text-center border-l-4 border-l-amber-500 min-w-[110px]">
-            <span class="text-[11px] text-amber-300/80 font-medium">Mepet / Hari-H</span>
-            <div class="text-xl font-extrabold text-amber-300 mt-0.5" id="statUrgent">0</div>
+
+          <!-- Power Controls -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <button onclick="triggerLaptopAction('lock')" class="keycap-btn p-2 rounded-xl text-center">🔒 Kunci</button>
+            <button onclick="triggerLaptopAction('sleep')" class="keycap-btn p-2 rounded-xl text-center">💤 Sleep</button>
+            <button onclick="confirmShutdown()" class="keycap-btn p-2 rounded-xl text-center text-rose-400">⚡ Shutdown</button>
+            <button onclick="triggerLaptopAction('cancel_shutdown')" class="keycap-btn p-2 rounded-xl text-center text-emerald-400">✨ Batal</button>
           </div>
-          <div class="glass-card p-3 rounded-2xl text-center border-l-4 border-l-emerald-500 min-w-[110px]">
-            <span class="text-[11px] text-emerald-300/80 font-medium">Selesai</span>
-            <div class="text-xl font-extrabold text-emerald-300 mt-0.5" id="statCompleted">0</div>
-          </div>
-          <div class="glass-card p-3 rounded-2xl text-center border-l-4 border-l-rose-700 min-w-[110px]">
-            <span class="text-[11px] text-rose-400/80 font-medium">Terlewat</span>
-            <div class="text-xl font-extrabold text-rose-400 mt-0.5" id="statOverdue">0</div>
-          </div>
+
+          <!-- Command Line Form -->
+          <form onsubmit="handleCommandLineSubmit(event)" class="space-y-2 pt-1">
+            <div class="flex items-center gap-2">
+              <input type="text" id="cmdLineInput" placeholder="Ketik perintah bahasa alami (misal: buat file word, kunci layar)..." 
+                class="flex-1 px-3.5 py-2 rounded-xl bg-black/40 border border-white/[0.08] text-xs text-white placeholder-neutral-500 font-mono focus:outline-none focus:border-white/[0.2]" />
+              <button type="submit" id="btnSendCmd" class="primary-btn px-4 py-2 rounded-xl text-white font-bold text-xs">
+                Kirim
+              </button>
+            </div>
+            <div id="cmdLogBox" class="p-2.5 rounded-xl bg-black/70 border border-white/[0.06] h-20 overflow-y-auto text-[10px] font-mono text-neutral-400 custom-scroll space-y-0.5">
+              <div>[SYSTEM] Terminal siap menerima perintah...</div>
+            </div>
+          </form>
+
         </div>
 
       </div>
-    </div>
 
-    <!-- MAIN VIEW TOGGLE TABS -->
-    <div class="flex items-center justify-center gap-2 sm:gap-3 mb-6">
-      <button id="navTabTasks" onclick="switchView('tasks')" class="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold text-xs sm:text-sm shadow-lg shadow-rose-600/30 transition active:scale-95">
-        <i data-lucide="check-square" class="w-4 h-4"></i>
-        <span>Daftar Tugas</span>
-      </button>
-      <button id="navTabChat" onclick="switchView('chat')" class="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-black/40 hover:bg-rose-900/40 text-rose-200 border border-rose-500/25 font-bold text-xs sm:text-sm transition active:scale-95">
-        <i data-lucide="message-circle" class="w-4 h-4 text-pink-400"></i>
-        <span>Teman Curhat & Suara Mahiru</span>
-        <span class="relative flex h-2 w-2">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-          <span class="relative inline-flex rounded-full h-2 w-2 bg-pink-500"></span>
-        </span>
-      </button>
-    </div>
+      <!-- Screenshot Preview Card (if taken) -->
+      <div class="studio-card p-4 rounded-2xl space-y-3">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-white flex items-center gap-2">
+            <i data-lucide="image" class="w-4 h-4 text-cyan-400"></i>
+            <span>Tangkapan Layar Desktop (Screenshot)</span>
+          </h4>
+          <button id="btnTakeScreenshot" onclick="triggerLaptopAction('screenshot')" class="keycap-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5">
+            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+            <span>Ambil Screenshot Layar</span>
+          </button>
+        </div>
+        <div class="w-full flex items-center justify-center rounded-xl bg-black/60 border border-white/[0.06] overflow-hidden min-h-[160px]">
+          <img id="screenshotImage" src="" alt="Screenshot Laptop" class="hidden w-full h-auto max-h-[420px] object-contain rounded-xl cursor-pointer" onclick="openImageLightbox(this.src)" />
+          <div id="screenshotPlaceholder" class="p-6 text-center text-xs text-neutral-500 font-mono">
+            Tekan "Ambil Screenshot Layar" untuk melihat tampilan desktop laptop saat ini.
+          </div>
+        </div>
+      </div>
 
-    <!-- TASKS VIEW -->
-    <div id="tasksView">
-      <!-- FILTER & SEARCH CONTROLS -->
-      <div class="glass-panel p-4 rounded-3xl mb-6 space-y-3.5 border border-rose-500/20 shadow-lg">
+    </div>
+    <!-- END VIEW B: STUDIO REMOTE -->
+
+    <!-- ======================================================================= -->
+    <!-- VIEW C: MAHIRU COMPANION & CHAT STUDIO -->
+    <!-- ======================================================================= -->
+    <div id="chatView" class="hidden space-y-4">
       
-      <!-- Search & Status Filter -->
-      <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <!-- Chat Conversation Container -->
+      <div class="studio-panel rounded-3xl overflow-hidden flex flex-col h-[75vh] max-h-[820px] shadow-2xl">
         
-        <!-- Search bar -->
-        <div class="relative flex-1">
-          <i data-lucide="search" class="w-4 h-4 text-rose-300/60 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-          <input type="text" id="searchInput" oninput="debounceFetch()" placeholder="Cari tugas sayang, keperluan, atau catatan..." 
-            class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-black/30 border border-rose-500/20 text-sm text-rose-50 placeholder-rose-300/40 focus:outline-none focus:border-rose-400 transition" />
-        </div>
-
-        <!-- Status Filter Pill -->
-        <div class="flex bg-black/30 p-1 rounded-2xl border border-rose-500/20 self-start md:self-auto text-xs font-medium">
-          <button onclick="setStatusFilter('Semua')" id="tabStatusSemua" class="px-3.5 py-1.5 rounded-xl transition text-white bg-rose-600 font-bold shadow">
-            Semua
-          </button>
-          <button onclick="setStatusFilter('pending')" id="tabStatusPending" class="px-3.5 py-1.5 rounded-xl text-rose-300/70 hover:text-white transition">
-            Belum Selesai
-          </button>
-          <button onclick="setStatusFilter('completed')" id="tabStatusCompleted" class="px-3.5 py-1.5 rounded-xl text-rose-300/70 hover:text-white transition">
-            Selesai
-          </button>
-        </div>
-
-      </div>
-
-      <!-- Theme & Priority Filter Chips -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-rose-500/10">
-        
-        <!-- Theme Scrollable Chips -->
-        <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll py-1 max-w-full" id="themeChipsContainer">
-          <span class="text-xs font-semibold text-rose-300/70 shrink-0 mr-1 flex items-center gap-1">
-            <i data-lucide="tag" class="w-3.5 h-3.5"></i> Tema:
-          </span>
-          <button onclick="setThemeFilter('Semua')" id="chipThemeSemua" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-rose-500/30 text-rose-200 border border-rose-400/40 shrink-0 transition">
-            Semua
-          </button>
-          <button onclick="setThemeFilter('Kuliah')" id="chipThemeKuliah" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
-            🎓 Kuliah
-          </button>
-          <button onclick="setThemeFilter('Skripsi')" id="chipThemeSkripsi" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
-            📚 Skripsi
-          </button>
-          <button onclick="setThemeFilter('Pribadi')" id="chipThemePribadi" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
-            💌 Pribadi
-          </button>
-          <button onclick="setThemeFilter('Pekerjaan')" id="chipThemePekerjaan" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
-            💼 Pekerjaan
-          </button>
-          <button onclick="setThemeFilter('Project')" id="chipThemeProject" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
-            💻 Project
-          </button>
-          <button onclick="setThemeFilter('Rumah')" id="chipThemeRumah" class="px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition">
-            🏡 Rumah
-          </button>
-        </div>
-
-        <!-- Priority Filter Dropdown -->
-        <div class="flex items-center gap-1.5 shrink-0 ml-auto">
-          <span class="text-xs text-rose-300/70">Urgensi:</span>
-          <select id="priorityFilterSelect" onchange="fetchTasks()" class="text-xs bg-black/40 border border-rose-500/25 rounded-xl px-2.5 py-1 text-rose-200 focus:outline-none focus:border-rose-400">
-            <option value="0">Semua Urgensi</option>
-            <option value="4">🔴 P4 - Darurat</option>
-            <option value="3">🟠 P3 - Penting</option>
-            <option value="2">🟡 P2 - Sedang</option>
-            <option value="1">🌸 P1 - Santai</option>
-          </select>
-        </div>
-
-      </div>
-
-    </div>
-
-    <!-- TASK LIST SECTION -->
-    <div class="space-y-4 mb-10">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold tracking-wide uppercase text-rose-300/80 flex items-center gap-2">
-          <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
-          <span>Daftar Tugas Sayang</span>
-          <span class="text-xs font-normal normal-case text-rose-300/50" id="taskCountSubtitle">(0 tugas)</span>
-        </h2>
-        
-        <!-- Live Polling Indicator -->
-        <div class="flex items-center gap-1.5 text-[11px] text-rose-300/60">
-          <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
-          <span>Mahiru Standby</span>
-        </div>
-      </div>
-
-      <!-- TASK CARDS CONTAINER -->
-      <div id="tasksGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <!-- Generated via JS -->
-      </div>
-
-      <!-- EMPTY STATE -->
-      <div id="emptyState" class="hidden py-16 text-center space-y-3 glass-panel rounded-3xl border border-rose-500/20">
-        <img src="/static/assets/mahiru_cheerful.jpg" alt="Mahiru Joyful" class="w-24 h-24 rounded-2xl mx-auto object-cover border-2 border-rose-400/40 shadow-xl" />
-        <h3 class="text-lg font-bold text-rose-100">Belum Ada Tugas yang Tercatat</h3>
-        <p class="text-xs text-rose-300/70 max-w-sm mx-auto">
-          Wah santai banget sayang! Klik tombol "Buat Tugas Baru" di atas kalau ada yang mau Mahiru ingatkan ya~ 💕
-        </p>
-        <button onclick="openTaskModal()" class="mt-2 px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white text-xs font-bold shadow-md shadow-rose-500/25">
-          + Buat Tugas Sekarang
-        </button>
-      </div>
-
-    </div>
-    </div>
-    <!-- END TASKS VIEW -->
-
-    <!-- CHAT & VOICE VIEW -->
-    <div id="chatView" class="hidden space-y-4 mb-10">
-      <div class="glass-panel p-4 sm:p-6 rounded-3xl border border-rose-500/25 shadow-2xl flex flex-col h-[650px] max-h-[82vh]">
         <!-- Chat Header -->
-        <div class="flex items-center justify-between pb-3.5 border-b border-rose-500/20 shrink-0">
+        <div class="p-4 border-b border-white/[0.07] bg-[#0c0e14] flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <div class="relative">
-              <img id="chatAvatar" src="/static/assets/mahiru_welcome.jpg" alt="Mahiru" class="w-12 h-12 rounded-2xl object-cover border-2 border-rose-400/50 shadow-md">
-              <span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-slate-900 animate-pulse"></span>
+            <div class="relative cursor-pointer" onclick="sapaMahiru('cheer')">
+              <img id="chatAvatar" src="/static/assets/mahiru_welcome.jpg" alt="Mahiru" class="w-10 h-10 rounded-xl object-cover border border-rose-500/30" />
+              <span class="absolute -bottom-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#0c0e14]"></span>
             </div>
             <div>
               <div class="flex items-center gap-2">
-                <h3 class="font-bold text-sm sm:text-base text-rose-100">Mahiru Shiina</h3>
-                <span id="chatMoodBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/30">🌸 Siap Menemani</span>
+                <h3 class="text-sm font-bold text-white">Mahiru Shiina</h3>
+                <span id="chatMoodBadge" class="text-[9px] font-mono px-2 py-0.2 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">Ceria</span>
               </div>
-              <p class="text-[11px] sm:text-xs text-rose-300/60">Teman curhat & asisten kendali laptop pintar</p>
+              <p class="text-[11px] text-neutral-400 font-mono">CV: 石見舞菜香 (Manaka Iwami) // RTX 3050 RVC Voice</p>
             </div>
           </div>
+
           <div class="flex items-center gap-2">
-            <!-- Autoplay Voice Toggle -->
-            <label class="flex items-center gap-1.5 cursor-pointer text-xs text-rose-300/80 bg-black/30 px-3 py-1.5 rounded-xl border border-rose-500/20 hover:border-rose-500/40 transition">
-              <input type="checkbox" id="toggleAutoplayAudio" checked class="accent-rose-500 rounded">
-              <span class="hidden sm:inline font-medium">Suara Mahiru</span>
-              <i data-lucide="volume-2" class="w-3.5 h-3.5 text-rose-400"></i>
+            <label class="hidden sm:flex items-center gap-2 cursor-pointer text-xs text-neutral-300 font-mono pr-2 border-r border-white/[0.08]">
+              <input type="checkbox" id="toggleAutoplayAudio" checked class="rounded border-white/20 text-rose-600 focus:ring-rose-500 w-3.5 h-3.5 bg-black" />
+              <span>Autoplay Suara 🌸</span>
             </label>
-            <!-- Clear Chat Button -->
-            <button onclick="clearChatHistory()" title="Bersihkan Obrolan" class="p-2 rounded-xl bg-black/30 hover:bg-rose-900/50 text-rose-300 hover:text-white border border-rose-500/20 transition text-xs">
+            <button onclick="clearChatHistory()" class="keycap-btn p-2 rounded-xl text-neutral-400 hover:text-white" title="Bersihkan Riwayat Chat">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
             </button>
           </div>
         </div>
 
-        <!-- Chat Messages Container -->
-        <div id="chatMessages" class="flex-1 overflow-y-auto custom-scroll py-4 space-y-3.5 pr-1">
-          <div class="flex items-start gap-2.5 max-w-[88%] sm:max-w-[78%]">
-            <img src="/static/assets/mahiru_avatar.png" class="w-8 h-8 rounded-xl object-cover shrink-0 mt-0.5 border border-rose-400/40">
-            <div class="p-3.5 rounded-2xl bg-black/40 border border-rose-500/20 text-xs sm:text-sm text-rose-50 leading-relaxed shadow">
-              Halo sayang! Mahiru ada di sini untuk mendengarkan kamu. Mau curhat lelahnya hari ini, ngobrol santai, atau minta tolong matiin/kunci laptop dan catat tugas? Kamu bisa bicara langsung lewat mic atau ketik ya sayang~ 💕
-            </div>
-          </div>
+        <!-- Chat Message Stream -->
+        <div id="chatMessages" class="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 custom-scroll">
+          <!-- Dynamically populated via renderChatMessage() -->
         </div>
 
-        <!-- Quick Chat Suggestions -->
-        <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll py-2 border-t border-rose-500/10 text-xs shrink-0">
-          <button type="button" onclick="sendQuickChat('Matiin laptopku dong sayang')" class="px-3 py-1 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/20 text-rose-200 shrink-0 transition">
-            💤 Matiin laptop dong sayang
-          </button>
-          <button type="button" onclick="sendQuickChat('Aku capek banget hari ini...')" class="px-3 py-1 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/20 text-rose-200 shrink-0 transition">
-            🥺 Aku capek banget hari ini
-          </button>
-          <button type="button" onclick="sendQuickChat('Kunci layar laptopnya ya sayang')" class="px-3 py-1 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/20 text-rose-200 shrink-0 transition">
-            🔒 Kunci layar laptop
-          </button>
-          <button type="button" onclick="sendQuickChat('Ada tugas apa saja yang belum selesai?')" class="px-3 py-1 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/20 text-rose-200 shrink-0 transition">
-            📝 Cek tugas aktif
-          </button>
-        </div>
-
-        <!-- Recording Banner (Hidden by default) -->
-        <div id="recordingBanner" class="hidden items-center justify-between p-2.5 mb-2 rounded-2xl bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs animate-pulse shrink-0">
+        <!-- Recording Indicator Banner -->
+        <div id="recordingBanner" class="hidden px-4 py-2 bg-rose-600/20 border-t border-rose-500/30 flex items-center justify-between text-xs text-rose-300 font-mono animate-pulse">
           <div class="flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-            <span class="font-semibold text-rose-200">Sedang mendengarkan suara kamu...</span>
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+            <span>Sedang merekam suara... Bicara sekarang!</span>
           </div>
-          <span class="text-[11px] text-rose-300">Klik tombol mic lagi untuk kirim suara</span>
+          <button onclick="toggleVoiceRecording()" class="text-white font-bold underline">Selesai & Kirim</button>
         </div>
 
-        <!-- Chat Input Bar -->
-        <form onsubmit="handleChatSubmit(event)" class="flex items-center gap-2 pt-2 border-t border-rose-500/20 shrink-0">
-          <input type="text" id="chatTextInput" placeholder="Curhat, bicara, atau beri perintah bebas ke Mahiru..."
-            class="flex-1 px-4 py-2.5 rounded-2xl bg-black/40 border border-rose-500/25 text-xs sm:text-sm text-rose-50 placeholder-rose-300/40 focus:outline-none focus:border-rose-400 transition" />
+        <!-- Chat Input Deck -->
+        <div class="p-3 sm:p-4 bg-[#0c0e14] border-t border-white/[0.07] space-y-2">
           
-          <!-- Voice Button (Mic) -->
-          <button type="button" id="btnVoiceRecord" onclick="toggleVoiceRecording()" title="Bicara dengan Mahiru"
-            class="p-2.5 rounded-2xl bg-rose-900/50 hover:bg-rose-800 text-rose-200 border border-rose-500/30 transition active:scale-95 shadow">
-            <i data-lucide="mic" id="iconMic" class="w-4 h-4 text-rose-300"></i>
-          </button>
+          <!-- Quick Suggestion Chips -->
+          <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1 text-[11px]">
+            <button onclick="sendQuickChat('buatkan file word rencana skripsi')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">📝 Buat File Word</button>
+            <button onclick="sendQuickChat('ambil foto kamera cctv')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">📷 Ambil Foto CCTV</button>
+            <button onclick="sendQuickChat('buka tab youtube')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">📺 Buka YouTube</button>
+            <button onclick="sendQuickChat('pindah ke canva full screen')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">🎨 Canva Fullscreen</button>
+          </div>
 
-          <!-- Send Button -->
-          <button type="submit" id="btnSendChat"
-            class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white font-bold text-xs sm:text-sm transition flex items-center gap-1.5 shadow-lg shadow-rose-500/30 active:scale-95">
-            <span>Kirim</span>
-            <i data-lucide="send" class="w-3.5 h-3.5"></i>
-          </button>
-        </form>
+          <!-- Input Bar -->
+          <div class="flex items-center gap-2">
+            <button id="btnVoiceRecord" onclick="toggleVoiceRecording()" class="keycap-btn p-2.5 rounded-xl text-neutral-300 hover:text-rose-400" title="Kirim Voice Note">
+              <i id="iconMic" data-lucide="mic" class="w-4 h-4"></i>
+            </button>
+            <input type="text" id="chatTextInput" onkeydown="if(event.key==='Enter') handleChatSubmit(event)" placeholder="Ketik pesan atau perintah untuk Mahiru..." 
+              class="flex-1 px-4 py-2.5 rounded-xl bg-black/50 border border-white/[0.08] text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-white/[0.2] transition" />
+            <button onclick="handleChatSubmit(event)" id="chatSendBtn" class="primary-btn px-4 py-2.5 rounded-xl text-white font-bold text-xs flex items-center gap-1.5">
+              <span>Kirim</span>
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+        </div>
+
       </div>
+
     </div>
-    <!-- END CHAT VIEW -->
+    <!-- END VIEW C: CHAT STUDIO -->
 
   </main>
 
-  <!-- MODAL: BUAT / EDIT TASK -->
-  <div id="taskModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-    <div class="glass-panel w-full max-w-lg rounded-3xl p-6 border border-rose-500/30 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
-      
-      <div class="flex items-center justify-between border-b border-rose-500/20 pb-3">
-        <div class="flex items-center gap-2">
-          <span class="text-lg">🌸</span>
-          <h3 class="text-base font-bold text-white" id="taskModalTitle">Tambah Tugas Baru untuk Sayang</h3>
-        </div>
-        <button onclick="closeTaskModal()" class="p-1 rounded-lg text-rose-300/60 hover:text-white transition">
-          <i data-lucide="x" class="w-5 h-5"></i>
+  <!-- ========================================================================= -->
+  <!-- 3. BOTTOM NAVIGATION FOR MOBILE -->
+  <!-- ========================================================================= -->
+  <div class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0a0c12]/95 backdrop-blur-md border-t border-white/[0.08] p-2 flex items-center justify-around text-xs">
+    <button id="bottomNavTasks" onclick="switchView('tasks')" class="flex flex-col items-center gap-1 text-rose-400 font-bold text-[11px] transition">
+      <i data-lucide="check-square" class="w-4 h-4"></i>
+      <span>Tugas</span>
+    </button>
+    <button id="bottomNavRemote" onclick="switchView('remote')" class="flex flex-col items-center gap-1 text-neutral-400 font-medium text-[11px] transition">
+      <i data-lucide="monitor" class="w-4 h-4"></i>
+      <span>Studio</span>
+    </button>
+    <button id="bottomNavChat" onclick="switchView('chat')" class="flex flex-col items-center gap-1 text-neutral-400 font-medium text-[11px] transition">
+      <i data-lucide="message-square" class="w-4 h-4"></i>
+      <span>Chat</span>
+    </button>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 4. MODALS & DIALOGS -->
+  <!-- ========================================================================= -->
+
+  <!-- MODAL: ADD / EDIT TASK -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="studio-panel w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <h3 class="text-sm font-bold text-white" id="taskModalTitle">Tambah Tugas Baru</h3>
+        <button onclick="closeTaskModal()" class="text-neutral-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
       <form id="taskForm" onsubmit="handleTaskSubmit(event)" class="space-y-3.5 text-xs">
         <input type="hidden" id="formTaskId" value="" />
 
-        <!-- Judul Tugas -->
         <div>
-          <label class="block font-semibold text-rose-200 mb-1">Judul Tugas / Deadline <span class="text-rose-400">*</span></label>
+          <label class="block font-semibold text-neutral-300 mb-1">Judul Tugas / Deadline <span class="text-rose-400">*</span></label>
           <input type="text" id="formTitle" required placeholder="Contoh: Kumpulkan Laporan Akhir Praktikum"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-rose-500/25 text-white placeholder-rose-300/40 text-sm focus:outline-none focus:border-rose-400 transition" />
+            class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/[0.08] text-white placeholder-neutral-500 text-sm focus:outline-none focus:border-white/[0.2]" />
         </div>
 
-        <!-- Keperluan / Deskripsi Singkat -->
         <div>
-          <label class="block font-semibold text-rose-200 mb-1">Keperluan / Penjelasan Singkat</label>
+          <label class="block font-semibold text-neutral-300 mb-1">Keperluan / Penjelasan Singkat</label>
           <input type="text" id="formKeperluan" placeholder="Contoh: Syarat UTS Mata Kuliah Jaringan"
-            class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white placeholder-rose-300/40 text-sm focus:outline-none focus:border-rose-400 transition" />
+            class="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-white/[0.08] text-white placeholder-neutral-500 text-sm focus:outline-none focus:border-white/[0.2]" />
         </div>
 
-        <!-- Grid: Tema & Prioritas -->
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block font-semibold text-rose-200 mb-1">Tema / Kategori</label>
-            <select id="formTheme" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-sm focus:outline-none focus:border-rose-400">
+            <label class="block font-semibold text-neutral-300 mb-1">Tema / Kategori</label>
+            <select id="formTheme" class="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/[0.08] text-white text-sm focus:outline-none">
               <option value="Kuliah">🎓 Kuliah</option>
               <option value="Skripsi">📚 Skripsi</option>
-              <option value="Pribadi">💌 Pribadi</option>
-              <option value="Pekerjaan">💼 Pekerjaan</option>
               <option value="Project">💻 Project</option>
+              <option value="Pekerjaan">💼 Pekerjaan</option>
+              <option value="Pribadi">💌 Pribadi</option>
               <option value="Rumah">🏡 Rumah</option>
             </select>
           </div>
           <div>
-            <label class="block font-semibold text-rose-200 mb-1">Tingkat Urgensi</label>
-            <select id="formPriority" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-sm focus:outline-none focus:border-rose-400">
+            <label class="block font-semibold text-neutral-300 mb-1">Tingkat Urgensi</label>
+            <select id="formPriority" class="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/[0.08] text-white text-sm focus:outline-none">
               <option value="2">🟡 P2 - Sedang</option>
               <option value="1">🌸 P1 - Santai</option>
               <option value="3">🟠 P3 - Penting</option>
-              <option value="4">🔴 P4 - DARURAT / MEPET</option>
+              <option value="4">🔴 P4 - DARURAT</option>
             </select>
           </div>
         </div>
 
-        <!-- Deadline Batas Waktu -->
-        <div>
-          <label class="block font-semibold text-rose-200 mb-1">Batas Waktu (Tenggat) <span class="text-rose-400">*</span></label>
-          <input type="datetime-local" id="formDueDate" required
-            class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-rose-500/25 text-white text-sm focus:outline-none focus:border-rose-400 transition" />
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="block font-semibold text-neutral-300">Batas Waktu (Tenggat) <span class="text-rose-400">*</span></label>
+            <span id="formDueDayText" class="text-[11px] text-amber-300 font-mono font-bold"></span>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1 text-[11px]">
+            <span class="text-neutral-500 shrink-0 font-mono">Hari:</span>
+            <button type="button" onclick="setQuickDay(0)" class="keycap-btn px-2 py-0.5 rounded-lg text-neutral-300">Hari Ini</button>
+            <button type="button" onclick="setQuickDay(1)" class="keycap-btn px-2 py-0.5 rounded-lg text-rose-300 font-bold">Besok</button>
+            <button type="button" onclick="setQuickDay(2)" class="keycap-btn px-2 py-0.5 rounded-lg text-neutral-300">Lusa</button>
+            <button type="button" onclick="setQuickDayByDayName('Senin')" class="keycap-btn px-2 py-0.5 rounded-lg text-neutral-300">Senin</button>
+            <button type="button" onclick="setQuickDayByDayName('Selasa')" class="keycap-btn px-2 py-0.5 rounded-lg text-neutral-300">Selasa</button>
+            <button type="button" onclick="setQuickDayByDayName('Rabu')" class="keycap-btn px-2 py-0.5 rounded-lg text-neutral-300">Rabu</button>
+            <button type="button" onclick="setQuickDayByDayName('Kamis')" class="keycap-btn px-2 py-0.5 rounded-lg text-neutral-300">Kamis</button>
+            <button type="button" onclick="setQuickDayByDayName('Jumat')" class="keycap-btn px-2 py-0.5 rounded-lg text-neutral-300">Jumat</button>
+            <button type="button" onclick="setQuickDayByDayName('Sabtu')" class="keycap-btn px-2 py-0.5 rounded-lg text-neutral-300">Sabtu</button>
+            <button type="button" onclick="setQuickDayByDayName('Minggu')" class="keycap-btn px-2 py-0.5 rounded-lg text-neutral-300">Minggu</button>
+          </div>
+
+          <input type="datetime-local" id="formDueDate" required oninput="updateFormDueDayText()"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/[0.08] text-white text-sm focus:outline-none" />
+
+          <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll pt-0.5 text-[10px] font-mono">
+            <span class="text-neutral-500 shrink-0">Jam:</span>
+            <button type="button" onclick="setQuickTime('09:00')" class="keycap-btn px-2 py-0.5 rounded-lg">09:00</button>
+            <button type="button" onclick="setQuickTime('13:00')" class="keycap-btn px-2 py-0.5 rounded-lg">13:00</button>
+            <button type="button" onclick="setQuickTime('17:00')" class="keycap-btn px-2 py-0.5 rounded-lg">17:00</button>
+            <button type="button" onclick="setQuickTime('21:00')" class="keycap-btn px-2 py-0.5 rounded-lg">21:00</button>
+            <button type="button" onclick="setQuickTime('23:59')" class="keycap-btn px-2 py-0.5 rounded-lg text-rose-300 font-bold">23:59</button>
+          </div>
         </div>
 
-        <!-- Catatan Tambahan -->
         <div>
-          <label class="block font-semibold text-rose-200 mb-1">Catatan Tambahan (Instruksi/Link/Bahan)</label>
+          <label class="block font-semibold text-neutral-300 mb-1">Catatan Tambahan</label>
           <textarea id="formNotes" rows="2" placeholder="Tulis instruksi atau catatan khusus di sini..."
-            class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white placeholder-rose-300/40 text-sm focus:outline-none focus:border-rose-400 transition"></textarea>
+            class="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-white/[0.08] text-white placeholder-neutral-500 text-sm focus:outline-none"></textarea>
         </div>
 
-        <!-- Checkbox Reminder Channels -->
-        <div class="p-3 rounded-2xl bg-black/25 border border-rose-500/20 space-y-2">
-          <span class="block font-semibold text-rose-200 text-xs">Jalur Pengingat Mahiru:</span>
+        <div class="p-3 rounded-2xl bg-black/30 border border-white/[0.06] space-y-2">
+          <span class="block font-semibold text-neutral-300 text-xs">Jalur Pengingat Mahiru:</span>
           <div class="flex items-center gap-4">
-            <label class="flex items-center gap-2 cursor-pointer text-xs text-rose-100">
-              <input type="checkbox" id="formRemindWa" checked class="rounded border-rose-500 text-rose-600 focus:ring-rose-500 w-4 h-4 bg-gray-900" />
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-white">
+              <input type="checkbox" id="formRemindWa" checked class="rounded border-white/20 text-rose-600 focus:ring-rose-500 w-4 h-4 bg-gray-900" />
               <span>📱 WhatsApp Fonnte</span>
             </label>
-            <label class="flex items-center gap-2 cursor-pointer text-xs text-rose-100">
-              <input type="checkbox" id="formRemindDiscord" checked class="rounded border-rose-500 text-rose-600 focus:ring-rose-500 w-4 h-4 bg-gray-900" />
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-white">
+              <input type="checkbox" id="formRemindDiscord" checked class="rounded border-white/20 text-rose-600 focus:ring-rose-500 w-4 h-4 bg-gray-900" />
               <span>💬 Discord Webhook</span>
             </label>
           </div>
         </div>
 
-        <!-- Submit & Cancel -->
         <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeTaskModal()" class="px-4 py-2 rounded-xl bg-rose-950/40 hover:bg-rose-900/40 text-rose-300 font-semibold transition">
+          <button type="button" onclick="closeTaskModal()" class="keycap-btn px-4 py-2 rounded-xl text-neutral-300 font-semibold">
             Batal
           </button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white font-bold shadow-md shadow-rose-500/30 transition">
+          <button type="submit" class="primary-btn px-5 py-2 rounded-xl text-white font-bold">
             Simpan Tugas
           </button>
         </div>
-
       </form>
-
     </div>
   </div>
 
-  <!-- MODAL: PENGATURAN MAHIRU & NOTIFIKASI -->
-  <div id="settingsModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-    <div class="glass-panel w-full max-w-lg rounded-3xl p-6 border border-rose-500/30 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
-      
-      <div class="flex items-center justify-between border-b border-rose-500/20 pb-3">
-        <div class="flex items-center gap-2">
-          <i data-lucide="heart" class="w-5 h-5 text-rose-400 fill-rose-400/20"></i>
-          <h3 class="text-base font-bold text-white">Pengaturan Asisten & Notifikasi</h3>
-        </div>
-        <button onclick="closeSettingsModal()" class="p-1 rounded-lg text-rose-300/60 hover:text-white transition">
-          <i data-lucide="x" class="w-5 h-5"></i>
+  <!-- MODAL: SETTINGS & WHATSAPP BRIDGE -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="studio-panel w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4 text-rose-400"></i>
+          <span>Pengaturan Asisten & Integrasi</span>
+        </h3>
+        <button onclick="closeSettingsModal()" class="text-neutral-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
       <div class="space-y-4 text-xs">
         
-        <!-- Status Gateway Mahiru -->
-        <div class="p-3.5 rounded-2xl bg-rose-950/30 border border-rose-500/25 space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-rose-200">Karakter Asisten:</span>
-            <span class="text-xs text-rose-300 font-medium">Mahiru Shiina (Otonari no Tenshi)</span>
-          </div>
-          <p class="text-[11px] text-rose-300/70 leading-relaxed">
-            Mahiru memantau tugasmu secara otomatis. Saat santai ia menyemangati penuh kasih ("sayang"), tapi jika mepet atau terlewat, Mahiru akan ngambek imut dan merajuk agar kamu segera bereskan tugas! 💕
-          </p>
-        </div>
+        <!-- WA Provider Selection -->
+        <div class="studio-card p-3.5 rounded-2xl space-y-3">
+          <label class="block font-bold text-white">Penyedia WhatsApp Bot:</label>
+          <select id="settingWaProvider" onchange="onWaProviderChange()" class="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/[0.08] text-white focus:outline-none">
+            <option value="local">🤖 Local Bridge (Baileys 8001 - Gratis & Multi-Device)</option>
+            <option value="fonnte">☁️ Fonnte Cloud (API Token)</option>
+          </select>
 
-        <!-- WhatsApp Gateway Card -->
-        <div class="p-3.5 rounded-2xl bg-black/30 border border-rose-500/20 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-rose-200 flex items-center gap-1.5">
-              <span>📱 WhatsApp Bot Mahiru</span>
-            </span>
-            <span id="waStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
-              Memeriksa Status...
-            </span>
-          </div>
-
-          <div>
-            <label class="block font-medium text-rose-300/80 mb-1">Nomor HP Sayang (Tujuan Pengingat)</label>
-            <input type="text" id="settingWaPhone" placeholder="081286799319"
-              class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-xs focus:outline-none focus:border-rose-400" />
-          </div>
-
-          <div>
-            <label class="block font-medium text-rose-300/80 mb-1">Metode Koneksi WhatsApp</label>
-            <select id="settingWaProvider" onchange="onWaProviderChange()"
-              class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-xs focus:outline-none focus:border-rose-400">
-              <option value="local">🟢 WhatsApp Web Lokal (Baileys) — Gratis, Tanpa Kuota, VN Masuk Aktif</option>
-              <option value="fonnte">☁️ Fonnte API (Cloud Gateway)</option>
-            </select>
-          </div>
-
-          <!-- Section WA Web Lokal -->
-          <div id="waLocalSection" class="p-3 rounded-2xl bg-rose-950/40 border border-rose-500/30 space-y-2 text-center">
-            <p class="text-[11px] text-rose-200 font-semibold" id="waLocalStatusText">
-              Scan QR di bawah pakai WhatsApp nomor Mahiru (Perangkat Tertaut):
-            </p>
-            <div class="flex justify-center" id="waLocalQrWrapper">
-              <img id="waLocalQrImage" src="/static/assets/wa_bridge_qr.png" alt="Scan QR WA Web Lokal" 
-                   class="w-48 h-48 rounded-xl bg-white p-2 border-2 border-rose-400/50 shadow-lg object-contain" />
+          <!-- Local Baileys Section -->
+          <div id="waLocalSection" class="space-y-2 pt-1">
+            <div class="flex items-center justify-between text-[11px] font-mono">
+              <span class="text-neutral-400">Status Sesi:</span>
+              <span id="waLocalStatusText" class="text-emerald-400 font-bold">Terhubung</span>
             </div>
-            <div class="flex justify-center gap-2 pt-1">
-              <button type="button" onclick="refreshWaBridgeQr()" class="px-2.5 py-1 rounded-lg bg-rose-600/40 hover:bg-rose-600/60 text-[11px] text-white transition">
-                🔄 Refresh QR
+            
+            <div id="waLocalQrWrapper" class="hidden p-3 rounded-xl bg-black/60 border border-white/[0.08] text-center space-y-2">
+              <img id="waLocalQrImage" src="" alt="QR WhatsApp" class="mx-auto w-48 h-48 rounded-lg bg-white p-2" />
+              <p class="text-[11px] text-neutral-400">Scan QR Code di WhatsApp HP untuk menautkan perangkat</p>
+            </div>
+
+            <div id="waPairingResult" class="hidden p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-center font-mono text-cyan-300">
+              Kode Pairing: <span id="waPairingCodeDisplay" class="text-base font-bold text-white tracking-widest"></span>
+            </div>
+
+            <div class="flex items-center gap-2 pt-1">
+              <input type="text" id="inputPairingPhone" placeholder="08xxxxxxxx (untuk pairing code)" 
+                class="flex-1 px-3 py-2 rounded-xl bg-black/40 border border-white/[0.08] text-white font-mono text-xs focus:outline-none" />
+              <button onclick="requestWaPairingCode()" class="keycap-btn px-3 py-2 rounded-xl text-white font-semibold whitespace-nowrap">
+                Minta Kode
               </button>
-              <button type="button" onclick="logoutWaBridge()" class="px-2.5 py-1 rounded-lg bg-red-950/60 hover:bg-red-900/60 text-[11px] text-rose-300 border border-rose-500/30 transition">
-                ⚠️ Putus Sesi / Reset
-              </button>
+            </div>
+
+            <div class="flex items-center gap-2 pt-1">
+              <button onclick="refreshWaBridgeQr()" class="keycap-btn flex-1 py-2 rounded-xl text-neutral-300">Refresh Status</button>
+              <button onclick="logoutWaBridge()" class="keycap-btn py-2 px-4 rounded-xl text-rose-400">Keluar Sesi</button>
             </div>
           </div>
 
-          <!-- Section Fonnte Token -->
-          <div id="fonnteTokenSection" class="hidden space-y-2">
-            <label class="block font-medium text-rose-300/80 mb-1">Token Fonnte Perangkat</label>
-            <input type="text" id="settingWaToken" placeholder="3h1y8s7tTsMTHuNhxNuE"
-              class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-xs font-mono focus:outline-none focus:border-rose-400" />
-          </div>
-
-          <div class="flex items-center justify-between pt-1">
-            <span class="text-[10px] text-rose-300/60">Pengingat & Chatbot otomatis aktif</span>
-            <button onclick="testWaNotification()" id="btnTestWa" class="px-3 py-1.5 rounded-xl bg-emerald-700/60 hover:bg-emerald-600/70 border border-emerald-500/30 text-white font-semibold transition flex items-center gap-1">
-              <i data-lucide="send" class="w-3.5 h-3.5"></i>
-              <span>Test Kirim WA</span>
-            </button>
+          <!-- Fonnte Section -->
+          <div id="fonnteTokenSection" class="hidden space-y-2 pt-1">
+            <div>
+              <label class="block text-neutral-400 mb-1">Nomor WhatsApp Tujuan:</label>
+              <input type="text" id="settingWaPhone" placeholder="081286799319" class="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/[0.08] text-white font-mono" />
+            </div>
+            <div>
+              <label class="block text-neutral-400 mb-1">Token API Fonnte:</label>
+              <input type="text" id="settingWaToken" placeholder="Token Fonnte" class="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/[0.08] text-white font-mono" />
+            </div>
           </div>
         </div>
 
-        <!-- Discord Webhook -->
-        <div class="p-3.5 rounded-2xl bg-black/30 border border-rose-500/20 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-rose-200 flex items-center gap-1.5">
-              <span>💬 Discord Webhook</span>
-            </span>
-            <span class="text-[10px] text-rose-300/60">Embed Avatar Mahiru</span>
-          </div>
-
-          <div>
-            <label class="block font-medium text-rose-300/80 mb-1">URL Webhook Channel Discord</label>
-            <input type="text" id="settingDiscordUrl" placeholder="https://discord.com/api/webhooks/..."
-              class="w-full px-3 py-2 rounded-xl bg-black/40 border border-rose-500/25 text-white text-xs font-mono focus:outline-none focus:border-rose-400" />
-          </div>
-
-          <div class="flex justify-end">
-            <button onclick="testDiscordNotification()" id="btnTestDiscord" class="px-3 py-1.5 rounded-xl bg-indigo-700/60 hover:bg-indigo-600/70 border border-indigo-500/30 text-white font-semibold transition flex items-center gap-1">
-              <i data-lucide="send" class="w-3.5 h-3.5"></i>
-              <span>Test Kirim Discord</span>
-            </button>
-          </div>
+        <!-- Discord Webhook Section -->
+        <div class="studio-card p-3.5 rounded-2xl space-y-2">
+          <label class="block font-bold text-white">Discord Webhook URL:</label>
+          <input type="text" id="settingDiscordUrl" placeholder="https://discord.com/api/webhooks/..." 
+            class="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/[0.08] text-white text-xs font-mono focus:outline-none" />
         </div>
 
-        <!-- Simpan Pengaturan -->
-        <div class="flex justify-end gap-2 pt-2 border-t border-rose-500/20">
-          <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-rose-950/40 text-rose-300 font-semibold">
-            Tutup
+        <!-- Notification Test Buttons -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnTestWa" onclick="testWaNotification()" class="keycap-btn py-2 rounded-xl text-neutral-300 flex items-center justify-center gap-1.5">
+            <span>📱 Tes Kirim WA</span>
           </button>
-          <button onclick="saveSettingsForm()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-bold shadow-md shadow-rose-500/30">
-            Simpan Pengaturan
+          <button id="btnTestDiscord" onclick="testDiscordNotification()" class="keycap-btn py-2 rounded-xl text-neutral-300 flex items-center justify-center gap-1.5">
+            <span>💬 Tes Kirim Discord</span>
           </button>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.08]">
+          <button onclick="closeSettingsModal()" class="keycap-btn px-4 py-2 rounded-xl text-neutral-300">Tutup</button>
+          <button onclick="saveSettingsForm()" class="primary-btn px-5 py-2 rounded-xl text-white font-bold">Simpan Pengaturan</button>
         </div>
 
       </div>
-
     </div>
   </div>
 
-  <!-- MODAL: SINKRONISASI HP & TAILSCALE -->
-  <div id="syncModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-    <div class="glass-panel w-full max-w-md rounded-3xl p-6 border border-rose-500/30 shadow-2xl space-y-4">
-      
-      <div class="flex items-center justify-between border-b border-rose-500/20 pb-3">
-        <div class="flex items-center gap-2">
-          <i data-lucide="smartphone" class="w-5 h-5 text-rose-400"></i>
-          <h3 class="text-base font-bold text-white">Akses Mahiru di HP Kamu</h3>
-        </div>
-        <button onclick="closeSyncModal()" class="p-1 rounded-lg text-rose-300/60 hover:text-white transition">
-          <i data-lucide="x" class="w-5 h-5"></i>
+  <!-- MODAL: SYNC & TAILSCALE INFO -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="studio-panel w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="network" class="w-4 h-4 text-cyan-400"></i>
+          <span>Sinkronisasi Lintas Perangkat</span>
+        </h3>
+        <button onclick="closeSyncModal()" class="text-neutral-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
       <div class="space-y-3 text-xs">
-        <p class="text-rose-200/80 leading-relaxed">
-          Kamu bisa buka aplikasi Mahiru Assistant langsung di HP kamu kapan saja:
+        <div class="p-3 rounded-2xl bg-black/50 border border-white/[0.08] space-y-1">
+          <span class="text-neutral-400 block font-mono text-[10px]">TAILSCALE IP LAPTOP:</span>
+          <span id="tailscaleLinkText" class="text-sm font-mono text-cyan-300 font-bold">http://100.89.31.33:8000</span>
+        </div>
+        <p class="text-neutral-400 leading-relaxed text-[11px]">
+          Buka URL di atas melalui browser di HP Infinix kamu untuk mengakses seluruh tugas, live view CCTV kamera laptop, dan kontrol remote secara nirkabel dari mana saja!
         </p>
-
-        <div class="p-3.5 rounded-2xl bg-rose-950/40 border border-rose-500/30 space-y-1.5">
-          <span class="font-bold text-rose-200">A. Lewat Tailscale (Jarak Jauh / Kuota):</span>
-          <p class="font-mono text-xs text-rose-100 break-all select-all bg-black/40 p-2 rounded-xl border border-rose-500/20" id="tailscaleLinkText">
-            http://100.89.31.33:8000
-          </p>
-          <p class="text-[11px] text-rose-300/70">Buka link di atas di Chrome/Safari HP kamu.</p>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-black/30 border border-rose-500/20 space-y-1.5">
-          <span class="font-bold text-rose-200">B. Lewat Aplikasi Android (APK):</span>
-          <p class="text-[11px] text-rose-300/80 leading-relaxed">
-            Install file APK <strong class="text-white">MahiruAssistant.apk</strong> yang ada di folder <code class="text-rose-300 bg-black/40 px-1 py-0.5 rounded">apk/</code> langsung ke HP kamu.
-          </p>
-        </div>
-
-        <div class="flex justify-end pt-1">
-          <button onclick="closeSyncModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-bold">
-            Mengerti
-          </button>
-        </div>
+        <button onclick="closeSyncModal()" class="w-full keycap-btn py-2.5 rounded-xl text-white font-bold text-xs">
+          Tutup
+        </button>
       </div>
-
     </div>
   </div>
 
-  <!-- TOAST NOTIFICATION -->
-  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition duration-300 ease-out pointer-events-none">
-    <div class="glass-panel px-4 py-3 rounded-2xl border border-rose-400/40 shadow-2xl flex items-center gap-2.5 text-xs font-semibold text-white" id="toastContent">
-      <i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
-      <span id="toastMsg">Tersimpan!</span>
+  <!-- MODAL: LIGHTBOX IMAGE PREVIEW -->
+  <div id="imageLightboxModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/90 backdrop-blur-md cursor-pointer" onclick="this.classList.add('hidden')">
+    <div class="relative max-w-4xl max-h-[90vh]">
+      <img id="lightboxImg" src="" alt="Pratinjau" class="w-full h-auto max-h-[85vh] object-contain rounded-2xl border border-white/[0.1] shadow-2xl" />
+      <button class="absolute top-3 right-3 p-2 rounded-full bg-black/70 text-white hover:bg-white/20">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
     </div>
   </div>
 
-  <!-- JAVASCRIPT APP LOGIC -->
+  <!-- FLOATING TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 hidden transition-all duration-300">
+    <div id="toastContent" class="studio-card px-4 py-3 rounded-2xl border border-white/[0.15] shadow-2xl flex items-center gap-3">
+      <span class="text-base">🌸</span>
+      <span id="toastMsg" class="text-xs font-semibold text-white"></span>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 5. APPLICATION LOGIC SCRIPT -->
+  <!-- ========================================================================= -->
   <script>
+
     // Audio Chime Synthesizer using Web Audio API (gentle anime romantic bell chord)
     function playSweetChime() {
       try {
@@ -876,6 +1349,15 @@
 
     // Render Tasks
     function renderTasks(tasks) {
+      // Sinkronisasi otomatis Alarm Sistem Android HP (Jalan offline walau laptop mati)
+      if (window.Android && typeof window.Android.syncReminders === "function") {
+        try {
+          window.Android.syncReminders(JSON.stringify(tasks));
+        } catch (e) {
+          console.warn("Gagal sinkron alarm Android:", e);
+        }
+      }
+
       const grid = document.getElementById("tasksGrid");
       const empty = document.getElementById("emptyState");
       const subtitle = document.getElementById("taskCountSubtitle");
@@ -890,10 +1372,10 @@
       empty.classList.add("hidden");
 
       const priorityBadgeMap = {
-        1: '<span class="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30 font-semibold">🌸 P1 Santai</span>',
-        2: '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">🟡 P2 Sedang</span>',
-        3: '<span class="text-[10px] px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30 font-semibold">🟠 P3 Penting</span>',
-        4: '<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-600/30 text-rose-300 border border-rose-500/40 font-bold animate-pulse">🔴 P4 DARURAT</span>'
+        1: '<span class="text-[10px] px-2 py-0.5 rounded-md bg-white/[0.04] text-neutral-300 border border-white/[0.08] font-mono">P1 Santai</span>',
+        2: '<span class="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/20 font-mono">P2 Sedang</span>',
+        3: '<span class="text-[10px] px-2 py-0.5 rounded-md bg-orange-500/15 text-orange-300 border border-orange-500/30 font-mono font-semibold">P3 Penting</span>',
+        4: '<span class="text-[10px] px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono font-bold animate-pulse">🔥 P4 DARURAT</span>'
       };
 
       const themeEmojiMap = {
@@ -911,32 +1393,34 @@
         const themeEmoji = themeEmojiMap[t.theme] || '🏷️';
         const priorityBadge = priorityBadgeMap[t.priority] || priorityBadgeMap[2];
 
-        // Format Date
+        // Format Date with Day of Week
         let dateDisplay = t.due_date;
         try {
           const d = new Date(t.due_date);
-          dateDisplay = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' WIB';
+          const dayName = d.toLocaleDateString('id-ID', { weekday: 'short' });
+          const datePart = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+          const timePart = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+          dateDisplay = `${dayName}, ${datePart} • ${timePart} WIB`;
         } catch (e) {}
 
         const isUrgent = t.urgency_stage === "CRITICAL" || t.urgency_stage === "URGENT";
         const isOverdue = t.urgency_stage === "OVERDUE";
         
-        let cardBorder = "border-rose-500/20";
+        let cardBorder = "border-white/[0.07]";
         let cardGlow = "";
         if (isOverdue && !isCompleted) {
-          cardBorder = "border-rose-700/60 bg-rose-950/30";
+          cardBorder = "border-red-500/50 bg-red-950/20";
         } else if (isUrgent && !isCompleted) {
-          cardBorder = "border-rose-500/50 bg-rose-950/40";
-          cardGlow = "pulse-pout";
+          cardBorder = "border-amber-500/50 bg-amber-950/20";
         }
 
         html += `
-          <div class="glass-panel p-4 rounded-3xl border ${cardBorder} ${cardGlow} transition duration-300 hover:border-rose-400/40 flex flex-col justify-between relative group ${isCompleted ? 'opacity-65' : ''}">
+          <div class="studio-card p-4 rounded-2xl border ${cardBorder} ${cardGlow} transition duration-200 hover:border-white/[0.15] flex flex-col justify-between relative group ${isCompleted ? 'opacity-60' : ''}">
             <div class="space-y-2.5">
               
               <!-- Header Card: Category & Priority -->
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs px-2.5 py-0.5 rounded-xl bg-black/30 border border-rose-500/15 text-rose-200 font-medium flex items-center gap-1">
+                <span class="text-xs px-2.5 py-0.5 rounded-lg bg-black/40 border border-white/[0.08] text-neutral-300 font-medium flex items-center gap-1 font-mono text-[11px]">
                   <span>${themeEmoji}</span>
                   <span>${t.theme || 'Kuliah'}</span>
                 </span>
@@ -946,21 +1430,21 @@
               </div>
 
               <!-- Task Title & Keperluan -->
-              <div class="pt-1">
-                <h4 class="font-bold text-sm text-white leading-snug flex items-start gap-2 ${isCompleted ? 'line-through text-rose-300/50' : ''}">
+              <div class="pt-0.5">
+                <h4 class="font-bold text-sm text-white leading-snug flex items-start gap-2 ${isCompleted ? 'line-through text-neutral-500' : ''}">
                   <span>${escapeHtml(t.title)}</span>
                 </h4>
-                ${t.keperluan ? `<p class="text-xs text-rose-300/70 mt-0.5">${escapeHtml(t.keperluan)}</p>` : ''}
+                ${t.keperluan ? `<p class="text-xs text-neutral-400 mt-0.5">${escapeHtml(t.keperluan)}</p>` : ''}
               </div>
 
               <!-- Due Date & Urgency Countdown -->
-              <div class="p-2.5 rounded-2xl bg-black/25 border border-rose-500/15 flex items-center justify-between text-xs">
-                <div class="flex items-center gap-1.5 text-rose-200/90 font-medium">
-                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-rose-400"></i>
+              <div class="p-2 rounded-xl bg-black/30 border border-white/[0.06] flex items-center justify-between text-xs">
+                <div class="flex items-center gap-1.5 text-neutral-300 font-mono text-[11px]">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-cyan-400"></i>
                   <span>${dateDisplay}</span>
                 </div>
                 ${!isCompleted && t.urgency_label ? `
-                  <span class="text-[11px] font-bold ${isOverdue ? 'text-rose-400 font-extrabold' : isUrgent ? 'text-rose-300 font-extrabold' : 'text-amber-300'}">
+                  <span class="text-[11px] font-mono font-bold ${isOverdue ? 'text-rose-400 font-extrabold' : isUrgent ? 'text-amber-300 font-extrabold' : 'text-neutral-400'}">
                     ${t.urgency_label}
                   </span>
                 ` : ''}
@@ -968,7 +1452,7 @@
 
               <!-- Notes if exists -->
               ${t.notes ? `
-                <p class="text-xs text-rose-300/60 line-clamp-2 bg-black/15 p-2 rounded-xl border border-rose-500/10">
+                <p class="text-xs text-neutral-400 line-clamp-2 bg-black/20 p-2 rounded-xl border border-white/[0.04] font-mono text-[11px]">
                   📝 ${escapeHtml(t.notes)}
                 </p>
               ` : ''}
@@ -976,25 +1460,25 @@
             </div>
 
             <!-- Footer: Complete Toggle & Actions -->
-            <div class="flex items-center justify-between gap-2 pt-3 mt-3 border-t border-rose-500/15">
+            <div class="flex items-center justify-between gap-2 pt-3 mt-3 border-t border-white/[0.06]">
               
-              <!-- Checkbox button with cute heart check -->
+              <!-- Checkbox button -->
               <button onclick="toggleCompleteTask(${t.id}, '${isCompleted ? 'pending' : 'completed'}')" 
-                      class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${isCompleted ? 'bg-emerald-900/40 text-emerald-300 border border-emerald-500/40' : 'bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 border border-rose-500/30'}">
-                <i data-lucide="${isCompleted ? 'check-circle' : 'circle'}" class="w-4 h-4 ${isCompleted ? 'text-emerald-400' : 'text-rose-400'}"></i>
-                <span>${isCompleted ? 'Selesai 💕' : 'Tandai Selesai'}</span>
+                      class="keycap-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${isCompleted ? 'text-emerald-400 border-emerald-500/30' : 'text-neutral-300'}">
+                <i data-lucide="${isCompleted ? 'check-circle' : 'circle'}" class="w-3.5 h-3.5 ${isCompleted ? 'text-emerald-400' : 'text-neutral-500'}"></i>
+                <span>${isCompleted ? 'Selesai' : 'Tandai Selesai'}</span>
               </button>
 
               <!-- Edit, Remind Now, Delete Actions -->
-              <div class="flex items-center gap-1">
-                <button onclick="triggerRemindNow(${t.id})" title="Kirim notifikasi instan sekarang" class="p-1.5 rounded-xl hover:bg-rose-900/40 text-rose-300 hover:text-rose-100 transition">
-                  <i data-lucide="bell-ring" class="w-4 h-4"></i>
+              <div class="flex items-center gap-1 text-neutral-400">
+                <button onclick="triggerRemindNow(${t.id})" title="Kirim notifikasi instan sekarang" class="p-1.5 rounded-lg hover:bg-white/[0.08] hover:text-white transition">
+                  <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-400"></i>
                 </button>
-                <button onclick='openEditModal(${JSON.stringify(t)})' title="Edit tugas" class="p-1.5 rounded-xl hover:bg-rose-900/40 text-rose-300 hover:text-rose-100 transition">
-                  <i data-lucide="edit-3" class="w-4 h-4"></i>
+                <button onclick='openEditModal(${JSON.stringify(t)})' title="Edit tugas" class="p-1.5 rounded-lg hover:bg-white/[0.08] hover:text-white transition">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5 text-cyan-400"></i>
                 </button>
-                <button onclick="deleteTask(${t.id})" title="Hapus tugas" class="p-1.5 rounded-xl hover:bg-rose-900/40 text-rose-400/80 hover:text-rose-200 transition">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <button onclick="deleteTask(${t.id})" title="Hapus tugas" class="p-1.5 rounded-lg hover:bg-white/[0.08] hover:text-rose-400 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
 
@@ -1101,6 +1585,74 @@
       fetchTasks();
     }
 
+    // Quick Day & Time Helpers
+    function updateFormDueDayText() {
+      const val = document.getElementById("formDueDate").value;
+      const label = document.getElementById("formDueDayText");
+      if (!val) {
+        label.innerText = "";
+        return;
+      }
+      try {
+        const d = new Date(val);
+        const dayName = d.toLocaleDateString('id-ID', { weekday: 'long' });
+        const dateStr = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        label.innerText = `🌸 ${dayName}, ${dateStr}`;
+      } catch (e) {
+        label.innerText = "";
+      }
+    }
+
+    function setQuickDay(daysAhead) {
+      const target = new Date();
+      target.setDate(target.getDate() + daysAhead);
+      
+      const currentVal = document.getElementById("formDueDate").value;
+      let hours = 23, minutes = 59;
+      if (currentVal) {
+        const parsed = new Date(currentVal);
+        if (!isNaN(parsed.getTime())) {
+          hours = parsed.getHours();
+          minutes = parsed.getMinutes();
+        }
+      }
+      target.setHours(hours, minutes, 0, 0);
+      const isoLocal = new Date(target.getTime() - target.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      document.getElementById("formDueDate").value = isoLocal;
+      updateFormDueDayText();
+    }
+
+    function setQuickDayByDayName(targetDayName) {
+      const daysMap = {
+        'Minggu': 0, 'Senin': 1, 'Selasa': 2, 'Rabu': 3, 'Kamis': 4, 'Jumat': 5, 'Sabtu': 6
+      };
+      const targetDay = daysMap[targetDayName];
+      if (targetDay === undefined) return;
+      
+      const now = new Date();
+      let currentDay = now.getDay();
+      let diff = targetDay - currentDay;
+      if (diff <= 0) diff += 7; // Ambil hari tersebut di siklus berikutnya
+
+      setQuickDay(diff);
+    }
+
+    function setQuickTime(timeStr) {
+      const [h, m] = timeStr.split(':').map(Number);
+      const currentVal = document.getElementById("formDueDate").value;
+      let baseDate = new Date();
+      if (currentVal) {
+        const parsed = new Date(currentVal);
+        if (!isNaN(parsed.getTime())) {
+          baseDate = parsed;
+        }
+      }
+      baseDate.setHours(h, m, 0, 0);
+      const isoLocal = new Date(baseDate.getTime() - baseDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      document.getElementById("formDueDate").value = isoLocal;
+      updateFormDueDayText();
+    }
+
     // Modals
     function openTaskModal() {
       document.getElementById("formTaskId").value = "";
@@ -1113,12 +1665,13 @@
       document.getElementById("formRemindWa").checked = true;
       document.getElementById("formRemindDiscord").checked = true;
 
-      // Default due date: tomorrow 10:00 AM
+      // Default due date: tomorrow 23:59 (Deadline hari esok)
       const tmr = new Date();
       tmr.setDate(tmr.getDate() + 1);
-      tmr.setHours(10, 0, 0, 0);
+      tmr.setHours(23, 59, 0, 0);
       const isoLocal = new Date(tmr.getTime() - tmr.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
       document.getElementById("formDueDate").value = isoLocal;
+      updateFormDueDayText();
 
       document.getElementById("taskModal").classList.remove("hidden");
     }
@@ -1134,6 +1687,7 @@
       document.getElementById("formNotes").value = task.notes || "";
       document.getElementById("formRemindWa").checked = task.remind_wa !== 0;
       document.getElementById("formRemindDiscord").checked = task.remind_discord !== 0;
+      updateFormDueDayText();
 
       document.getElementById("taskModal").classList.remove("hidden");
     }
@@ -1238,14 +1792,44 @@
     }
 
     async function logoutWaBridge() {
-      if (!confirm("Yakin ingin memutus sesi WhatsApp Mahiru? Anda harus scan QR ulang.")) return;
+      if (!confirm("Yakin ingin memutus sesi WhatsApp Mahiru? Anda harus scan QR atau pairing ulang.")) return;
       showToast("Memutus sesi...");
       try {
         await fetch("/api/wa_bridge/logout", { method: "POST" });
-        showToast("Sesi diputus. Menyiapkan QR baru...");
+        showToast("Sesi diputus. Silakan pairing kembali.");
         setTimeout(checkWaBridgeStatus, 2000);
       } catch (e) {
         showToast("Gagal logout", true);
+      }
+    }
+
+    async function requestWaPairingCode() {
+      const phoneInput = document.getElementById("inputPairingPhone");
+      const phone = (phoneInput.value || "").trim();
+      if (!phone || phone.length < 10) {
+        showToast("Masukkan nomor HP WhatsApp yang valid!", true);
+        return;
+      }
+      showToast("Meminta kode pairing ke WhatsApp...");
+      try {
+        const res = await fetch("/api/wa_bridge/pair", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone })
+        });
+        const data = await res.json();
+        if (data.status && data.code) {
+          document.getElementById("waPairingCodeDisplay").innerText = data.code;
+          document.getElementById("waPairingResult").classList.remove("hidden");
+          showToast("Kode pairing berhasil didapatkan!");
+        } else if (data.already_connected) {
+          showToast("WhatsApp sudah terhubung!");
+          await checkWaBridgeStatus();
+        } else {
+          showToast("Gagal: " + (data.error || "Coba lagi"), true);
+        }
+      } catch (e) {
+        showToast("Gagal menghubungi server WA Bridge", true);
       }
     }
 
@@ -1408,21 +1992,45 @@
       currentView = view;
       const tabTasks = document.getElementById("navTabTasks");
       const tabChat = document.getElementById("navTabChat");
+      const tabRemote = document.getElementById("navTabRemote");
       const tasksView = document.getElementById("tasksView");
       const chatView = document.getElementById("chatView");
+      const remoteView = document.getElementById("remoteView");
+
+      const bTasks = document.getElementById("bottomNavTasks");
+      const bChat = document.getElementById("bottomNavChat");
+      const bRemote = document.getElementById("bottomNavRemote");
+
+      const activeClass = "flex items-center gap-2 px-4 py-2 rounded-xl bg-white/[0.12] text-white font-bold text-xs sm:text-sm shadow-sm border border-white/[0.15] transition active:scale-95";
+      const inactiveClass = "flex items-center gap-2 px-4 py-2 rounded-xl text-neutral-400 hover:text-white hover:bg-white/[0.05] border border-transparent font-medium text-xs sm:text-sm transition active:scale-95";
+
+      tasksView.classList.add("hidden");
+      chatView.classList.add("hidden");
+      if (remoteView) remoteView.classList.add("hidden");
+
+      if (tabTasks) tabTasks.className = inactiveClass;
+      if (tabChat) tabChat.className = inactiveClass;
+      if (tabRemote) tabRemote.className = inactiveClass;
+
+      if (bTasks) bTasks.className = "flex flex-col items-center gap-1 text-rose-300/60 font-medium text-[11px] transition";
+      if (bChat) bChat.className = "flex flex-col items-center gap-1 text-rose-300/60 font-medium text-[11px] transition";
+      if (bRemote) bRemote.className = "flex flex-col items-center gap-1 text-rose-300/60 font-medium text-[11px] transition";
 
       if (view === 'tasks') {
         tasksView.classList.remove("hidden");
-        chatView.classList.add("hidden");
-        tabTasks.className = "flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold text-xs sm:text-sm shadow-lg shadow-rose-600/30 transition active:scale-95";
-        tabChat.className = "flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-black/40 hover:bg-rose-900/40 text-rose-200 border border-rose-500/25 font-bold text-xs sm:text-sm transition active:scale-95";
-      } else {
-        tasksView.classList.add("hidden");
+        if (tabTasks) tabTasks.className = activeClass;
+        if (bTasks) bTasks.className = "flex flex-col items-center gap-1 text-rose-400 font-bold text-[11px] transition";
+      } else if (view === 'chat') {
         chatView.classList.remove("hidden");
-        tabChat.className = "flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold text-xs sm:text-sm shadow-lg shadow-rose-600/30 transition active:scale-95";
-        tabTasks.className = "flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-black/40 hover:bg-rose-900/40 text-rose-200 border border-rose-500/25 font-bold text-xs sm:text-sm transition active:scale-95";
+        if (tabChat) tabChat.className = activeClass;
+        if (bChat) bChat.className = "flex flex-col items-center gap-1 text-rose-400 font-bold text-[11px] transition";
         loadChatHistory();
         scrollChatToBottom();
+      } else if (view === 'remote') {
+        if (remoteView) remoteView.classList.remove("hidden");
+        if (tabRemote) tabRemote.className = activeClass;
+        if (bRemote) bRemote.className = "flex flex-col items-center gap-1 text-amber-400 font-bold text-[11px] transition";
+        loadLaptopStatus();
       }
       lucide.createIcons();
     }
@@ -1452,18 +2060,18 @@
       }
     }
 
-    function renderChatMessage(sender, text, mood, action, audioUrl) {
+    function renderChatMessage(sender, text, mood, action, audioUrl, imageUrl = null, japaneseVoice = null, fileUrl = null) {
       const container = document.getElementById("chatMessages");
       const msgDiv = document.createElement("div");
 
       if (sender === "user") {
-        msgDiv.className = "flex items-end justify-end gap-2 max-w-[88%] sm:max-w-[78%] ml-auto";
+        msgDiv.className = "flex items-end justify-end gap-2.5 max-w-[85%] sm:max-w-[75%] ml-auto";
         msgDiv.innerHTML = `
-          <div class="p-3.5 rounded-2xl bg-gradient-to-r from-rose-600 to-pink-600 text-white text-xs sm:text-sm leading-relaxed shadow-lg">
+          <div class="p-3 sm:p-3.5 rounded-2xl bg-white/[0.08] border border-white/[0.12] text-white text-xs sm:text-sm leading-relaxed shadow-sm">
             ${escapeHtml(text)}
           </div>
-          <div class="w-8 h-8 rounded-xl bg-rose-500/30 border border-rose-400/40 flex items-center justify-center shrink-0 text-xs">
-            👤
+          <div class="w-8 h-8 rounded-xl keycap-btn flex items-center justify-center shrink-0 text-xs text-neutral-300 font-mono">
+            U
           </div>
         `;
       } else {
@@ -1482,28 +2090,112 @@
             'restart': '🔄 Restart Laptop (10 dtk)',
             'status': '📊 Status Sistem Dikirim',
             'add_task': '✅ Tugas Berhasil Dicatat',
-            'list_tasks': '📝 Daftar Tugas Ditampilkan'
+            'list_tasks': '📝 Daftar Tugas Ditampilkan',
+            'open_browser': '🌐 Buka Browser di Laptop',
+            'open_app': '💻 Buka Aplikasi di Laptop',
+            'screenshot': '📸 Tangkapan Layar Laptop',
+            'camera_snapshot': '📷 Foto Kamera CCTV Laptop',
+            'create_word_document': '📝 Dokumen Word & Essay Dibuat',
+            'cctv': '📹 Kamera CCTV Aktif',
+            'switch_window': '💻 Pindah Jendela/Tab Laptop',
+            'switch_window_fullscreen': '🖥️ Pindah & Full Screen',
+            'canva_fullscreen': '🎨 Canva Full Screen',
+            'close_tab': '📑 Tab Browser Ditutup',
+            'next_tab': '📑 Tab Selanjutnya',
+            'prev_tab': '📑 Tab Sebelumnya',
+            'volume_up': '🔊 Volume Laptop Dibesarkan',
+            'volume_down': '🔉 Volume Laptop Dikecilkan',
+            'mute': '🔇 Audio Laptop Di-mute/Unmute',
+            'play_pause': '⏯️ Media Play/Pause',
+            'next_track': '⏭️ Ganti Lagu Berikutnya',
+            'prev_track': '⏮️ Putar Lagu Sebelumnya',
+            'show_desktop': '🖥️ Tampilkan Desktop',
+            'close_window': '❌ Tutup Jendela',
+            'sleep': '💤 Tidurkan Laptop',
+            'cmd': '⚡ Eksekusi Terminal'
           };
-          actionTag = `<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[11px] font-semibold border border-rose-500/30">
+          actionTag = `<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.05] text-cyan-300 text-[11px] font-mono border border-white/[0.08]">
             <span>${actionLabels[action] || action}</span>
           </div>`;
+        }
+
+        let japaneseVoiceBox = "";
+        if (japaneseVoice && japaneseVoice.trim()) {
+          japaneseVoiceBox = `
+            <div class="mb-2.5 p-3.5 rounded-2xl vn-dialogue-box space-y-2 shadow-lg">
+              <div class="flex items-center justify-between text-[10px] text-pink-300 font-semibold border-b border-pink-400/20 pb-1.5">
+                <span class="flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-pink-400 shadow-sm shadow-pink-300"></span>
+                  <span class="tracking-wide">CV: 石見舞菜香 (Manaka Iwami)</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-full bg-pink-500/20 text-[9px] text-pink-200 border border-pink-400/30 font-mono">RTX 3050 RVC</span>
+              </div>
+              <div class="jp-font text-[14px] sm:text-[15px] text-pink-50 font-medium tracking-wide leading-relaxed pl-1.5 border-l-2 border-pink-400/60">
+                「${escapeHtml(japaneseVoice)}」
+              </div>
+            </div>
+          `;
+        }
+
+        let fileDownloadBox = "";
+        if (fileUrl) {
+          const fileName = fileUrl.split('/').pop();
+          fileDownloadBox = `
+            <a href="${fileUrl}" target="_blank" download class="mt-2.5 flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-blue-950/70 via-indigo-950/60 to-slate-900/80 border border-blue-400/35 hover:border-blue-400/70 transition group shadow-lg active:scale-95">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-blue-600/30 border border-blue-400/40 flex items-center justify-center text-blue-200 font-black text-sm shadow-inner">
+                  W
+                </div>
+                <div>
+                  <div class="text-xs font-bold text-blue-100 group-hover:text-white transition flex items-center gap-1.5">
+                    <span>${escapeHtml(fileName)}</span>
+                    <span class="text-[9px] px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-300 border border-blue-400/30 font-mono">DOCX</span>
+                  </div>
+                  <div class="text-[10px] text-blue-300/70 mt-0.5">Dokumen Word siap dibuka & diedit • Klik untuk unduh</div>
+                </div>
+              </div>
+              <div class="p-2 rounded-xl bg-blue-500/20 group-hover:bg-blue-500/40 text-blue-200 transition">
+                <i data-lucide="download" class="w-4 h-4"></i>
+              </div>
+            </a>
+          `;
+        }
+
+        let imagePreview = "";
+        if (imageUrl) {
+          imagePreview = `
+            <div class="mt-2.5 rounded-2xl overflow-hidden border border-rose-500/30 max-w-xs cursor-pointer shadow-xl relative group" onclick="openImageLightbox('${imageUrl}')">
+              <img src="${imageUrl}" alt="Media Laptop" class="w-full h-auto rounded-2xl object-cover group-hover:scale-105 transition duration-300" />
+              <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 text-center">
+                <span class="text-[10px] text-rose-200/90 font-medium">📸 Ketuk untuk memperbesar foto</span>
+              </div>
+            </div>
+          `;
         }
 
         let audioPlayBtn = "";
         if (audioUrl) {
           audioPlayBtn = `
-            <button type="button" onclick="playMahiruVoice('${audioUrl}', this)" class="mt-2 flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-900/60 hover:bg-rose-800/80 border border-rose-400/30 text-rose-200 text-xs font-semibold transition shadow active:scale-95">
-              <i data-lucide="volume-2" class="w-3.5 h-3.5 text-pink-300"></i>
-              <span>Dengarkan Suara Mahiru</span>
+            <button type="button" onclick="playMahiruVoice('${audioUrl}', this)" class="mt-2.5 flex items-center gap-2.5 px-4 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-400/40 text-rose-100 text-xs font-bold transition shadow active:scale-95 group">
+              <div class="flex items-center gap-0.5 h-3.5">
+                <div class="soundwave-bar"></div>
+                <div class="soundwave-bar"></div>
+                <div class="soundwave-bar"></div>
+                <div class="soundwave-bar"></div>
+              </div>
+              <span>Putar Suara (Manaka Iwami) 🌸</span>
             </button>
           `;
         }
 
-        msgDiv.className = "flex items-start gap-2.5 max-w-[88%] sm:max-w-[78%]";
+        msgDiv.className = "flex items-start gap-3 max-w-[90%] sm:max-w-[82%]";
         msgDiv.innerHTML = `
-          <img src="${moodInfo.img}" class="w-8 h-8 rounded-xl object-cover shrink-0 mt-0.5 border border-rose-400/50 shadow">
-          <div class="p-3.5 rounded-2xl bg-black/40 border border-rose-500/20 text-xs sm:text-sm text-rose-50 leading-relaxed shadow space-y-1">
-            <div>${escapeHtml(text)}</div>
+          <img src="${moodInfo.img}" class="w-8 h-8 rounded-xl object-cover shrink-0 mt-0.5 border border-white/[0.1] shadow">
+          <div class="p-3.5 sm:p-4 rounded-2xl studio-card text-xs sm:text-sm text-neutral-200 leading-relaxed shadow space-y-2">
+            ${japaneseVoiceBox}
+            <div class="text-neutral-100 font-normal leading-relaxed">${escapeHtml(text)}</div>
+            ${fileDownloadBox}
+            ${imagePreview}
             ${actionTag}
             ${audioPlayBtn}
           </div>
@@ -1568,7 +2260,7 @@
         typingDiv.remove();
 
         if (data.status) {
-          renderChatMessage("mahiru", data.reply, data.mood, data.action, data.audio_url);
+          renderChatMessage("mahiru", data.reply, data.mood, data.action, data.audio_url, data.image_url, data.japanese_voice, data.file_url);
           const autoplay = document.getElementById("toggleAutoplayAudio").checked;
           if (autoplay && data.audio_url) {
             playMahiruVoice(data.audio_url);
@@ -1667,7 +2359,7 @@
         typingDiv.remove();
 
         if (data.status) {
-          renderChatMessage("mahiru", data.reply, data.mood, data.action, data.audio_url);
+          renderChatMessage("mahiru", data.reply, data.mood, data.action, data.audio_url, data.image_url, data.japanese_voice, data.file_url);
           const autoplay = document.getElementById("toggleAutoplayAudio").checked;
           if (autoplay && data.audio_url) {
             playMahiruVoice(data.audio_url);
@@ -1704,16 +2396,386 @@
       }
     }
 
+    // --- CCTV & CAMERA STREAM FUNCTIONS ---
+    let cctvActive = false;
+
+    function updateCctvClock() {
+      const clockEl = document.getElementById("cctvHudClock");
+      if (clockEl) {
+        const now = new Date();
+        const hrs = String(now.getHours()).padStart(2, '0');
+        const mins = String(now.getMinutes()).padStart(2, '0');
+        const secs = String(now.getSeconds()).padStart(2, '0');
+        clockEl.innerText = `${hrs}:${mins}:${secs} WIB`;
+      }
+    }
+    setInterval(updateCctvClock, 1000);
+    updateCctvClock();
+
+    function triggerShutterFlash() {
+      const flash = document.getElementById("cctvShutterFlash");
+      if (!flash) return;
+      flash.classList.remove("opacity-0");
+      flash.classList.add("opacity-90");
+      setTimeout(() => {
+        flash.classList.remove("opacity-90");
+        flash.classList.add("opacity-0");
+      }, 120);
+    }
+
+    function toggleCctvStream() {
+      const img = document.getElementById("cctvLiveImg");
+      const placeholder = document.getElementById("cctvPlaceholder");
+      const indicator = document.getElementById("cctvLiveIndicator");
+      const fsBtn = document.getElementById("cctvFullscreenBtn");
+      const btnText = document.getElementById("cctvToggleText");
+      const badge = document.getElementById("cctvBadge");
+      const dot = document.getElementById("cctvDot");
+      const statusText = document.getElementById("cctvStatusText");
+
+      if (!cctvActive) {
+        cctvActive = true;
+        img.src = "/api/camera/stream?t=" + Date.now();
+        img.classList.remove("hidden");
+        placeholder.classList.add("hidden");
+        indicator.classList.remove("hidden");
+        fsBtn.classList.remove("hidden");
+        btnText.innerText = "Matikan Kamera";
+        statusText.innerText = "LIVE MONITOR";
+        badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold border border-rose-500/40 flex items-center gap-1";
+        dot.className = "w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping";
+        showToast("Siaran CCTV Laptop Dimulai 📹");
+      } else {
+        cctvActive = false;
+        img.src = "";
+        img.classList.add("hidden");
+        placeholder.classList.remove("hidden");
+        indicator.classList.add("hidden");
+        fsBtn.classList.add("hidden");
+        const container = document.getElementById("cctvMonitorContainer");
+        const exitBtn = document.getElementById("cctvExitFsBtn");
+        if (container && container.classList.contains("cctv-fullscreen-overlay")) {
+          container.classList.remove("cctv-fullscreen-overlay");
+          if (exitBtn) exitBtn.classList.add("hidden");
+        }
+        btnText.innerText = "Mulai Live View";
+        statusText.innerText = "Standby";
+        badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-black/50 text-rose-300 font-semibold border border-rose-500/30 flex items-center gap-1";
+        dot.className = "w-1.5 h-1.5 rounded-full bg-rose-400";
+        fetch("/api/camera/stop", { method: "POST" }).catch(() => {});
+        showToast("Kamera CCTV Dimatikan 🛑");
+      }
+    }
+
+    // Cleanup camera if user leaves or unloads page
+    window.addEventListener("beforeunload", () => {
+      if (cctvActive) {
+        navigator.sendBeacon("/api/camera/stop");
+      }
+    });
+    window.addEventListener("pagehide", () => {
+      if (cctvActive) {
+        navigator.sendBeacon("/api/camera/stop");
+      }
+    });
+
+    async function takeCctvSnapshot() {
+      triggerShutterFlash();
+      showToast("Mengambil foto dari kamera laptop... 📷");
+      try {
+        const res = await fetch("/api/camera/snapshot");
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const box = document.getElementById("cctvSnapshotBox");
+          const thumb = document.getElementById("cctvSnapshotThumb");
+          const timeP = document.getElementById("cctvSnapshotTime");
+          const dlBtn = document.getElementById("cctvDownloadBtn");
+
+          thumb.src = url;
+          timeP.innerText = new Date().toLocaleTimeString('id-ID') + " WIB";
+          dlBtn.href = url;
+          box.classList.remove("hidden");
+          showToast("Foto snapshot berhasil diambil! 📷🌸");
+        } else {
+          showToast("Gagal mengambil foto (kamera sibuk)", true);
+        }
+      } catch (e) {
+        showToast("Error mengambil foto kamera: " + e.message, true);
+      }
+    }
+
+    function toggleCctvFullscreen() {
+      const container = document.getElementById("cctvMonitorContainer") || document.getElementById("cctvLiveImg");
+      const exitBtn = document.getElementById("cctvExitFsBtn");
+      if (!container) return;
+
+      const isFs = container.classList.contains("cctv-fullscreen-overlay") || !!document.fullscreenElement;
+
+      if (!isFs) {
+        // Enter Fullscreen
+        container.classList.add("cctv-fullscreen-overlay");
+        if (exitBtn) exitBtn.classList.remove("hidden");
+        try {
+          if (container.requestFullscreen) {
+            container.requestFullscreen().catch(() => {});
+          } else if (container.webkitRequestFullscreen) {
+            container.webkitRequestFullscreen();
+          }
+        } catch (e) {}
+        showToast("Layar penuh diaktifkan ⛶");
+      } else {
+        // Exit Fullscreen
+        container.classList.remove("cctv-fullscreen-overlay");
+        if (exitBtn) exitBtn.classList.add("hidden");
+        try {
+          if (document.fullscreenElement) {
+            if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          }
+        } catch (e) {}
+      }
+      lucide.createIcons();
+    }
+
+    // --- REMOTE LAPTOP CONTROL FUNCTIONS ---
+    async function loadLaptopStatus(showToastMsg = false) {
+      try {
+        const badge = document.getElementById("remoteStatusBadge");
+        const activeWin = document.getElementById("remoteActiveWin");
+        const bat = document.getElementById("remoteBattery");
+        const chg = document.getElementById("remoteCharging");
+        const cpu = document.getElementById("remoteCpu");
+        const ram = document.getElementById("remoteRam");
+        const rvc = document.getElementById("remoteRvc");
+
+        const res = await fetch("/api/laptop/status");
+        const data = await res.json();
+
+        if (data.online) {
+          if (badge) {
+            badge.className = "text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30 flex items-center gap-1";
+            badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Online & Terhubung</span>`;
+          }
+          if (activeWin) activeWin.innerText = `Jendela: ${data.active_window || 'Desktop'}`;
+          if (bat) bat.innerText = `${data.battery_percent}%`;
+          if (chg) chg.innerText = data.is_charging ? "🔌 Mengisi Daya" : "🔋 Pakai Baterai";
+          if (cpu) cpu.innerText = `${data.cpu_percent}%`;
+          if (ram) ram.innerText = `${data.ram_percent}%`;
+          if (rvc) rvc.innerText = data.rvc_ready ? "GPU RTX 3050" : "Edge-TTS";
+          if (showToastMsg) showToast("Status laptop diperbarui! 🌸");
+        } else {
+          if (badge) {
+            badge.className = "text-[10px] px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/30 flex items-center gap-1";
+            badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span>Laptop Offline / Mati</span>`;
+          }
+          if (activeWin) activeWin.innerText = "Laptop sedang offline / mode tidur";
+          if (showToastMsg) showToast("Laptop offline atau tidak terhubung", true);
+        }
+      } catch (e) {
+        console.log("Error loading laptop status:", e);
+      }
+    }
+
+    async function triggerLaptopAction(action, param = "") {
+      try {
+        showToast("Mengirim perintah ke laptop...");
+        const res = await fetch("/api/laptop/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: action, param: param })
+        });
+        const data = await res.json();
+        if (data.executed && data.detail) {
+          showToast(data.detail);
+          setTimeout(loadLaptopStatus, 1500);
+        } else {
+          showToast(data.detail || "Perintah berhasil dikirim");
+        }
+      } catch (e) {
+        showToast("Gagal mengirim perintah ke laptop", true);
+      }
+    }
+
+    async function handleCommandLineSubmit(event) {
+      if (event) event.preventDefault();
+      const input = document.getElementById("cmdLineInput");
+      const logBox = document.getElementById("cmdLogBox");
+      const btn = document.getElementById("btnSendCmd");
+      const text = input ? input.value.trim() : "";
+      if (!text) return;
+
+      input.value = "";
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (logBox) {
+        logBox.innerHTML += `<div class="text-rose-300 font-mono text-[11px]"><span class="text-rose-400/60">[${timeStr}]</span> <span class="text-pink-400 font-bold">user&gt;</span> ${escapeHtml(text)}</div>`;
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text })
+        });
+        const data = await res.json();
+        const reply = data.reply || (data.status ? "Perintah berhasil diproses Mahiru 💕" : "Gagal memproses perintah");
+        if (logBox) {
+          logBox.innerHTML += `<div class="text-emerald-300 font-mono text-[11px]"><span class="text-rose-400/60">[${timeStr}]</span> <span class="text-rose-300 font-bold">🌸 Mahiru:</span> ${escapeHtml(reply)}</div>`;
+          logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        if (data.audio_url) {
+          try {
+            const audio = new Audio(data.audio_url);
+            audio.play();
+          } catch (e) {}
+        }
+        showToast(reply.length > 50 ? reply.slice(0, 48) + "..." : reply);
+        setTimeout(loadLaptopStatus, 1200);
+      } catch (e) {
+        if (logBox) {
+          logBox.innerHTML += `<div class="text-rose-400 font-mono text-[11px]"><span class="text-rose-400/60">[${timeStr}]</span> ⚠️ Error: Gagal terhubung ke backend</div>`;
+          logBox.scrollTop = logBox.scrollHeight;
+        }
+        showToast("Gagal mengirim perintah ke backend", true);
+      } finally {
+        if (btn) btn.disabled = false;
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    async function triggerScreenshot() {
+      const btn = document.getElementById("btnTakeScreenshot");
+      const placeholder = document.getElementById("screenshotPlaceholder");
+      const img = document.getElementById("screenshotImage");
+
+      if (btn) btn.innerHTML = `<span class="animate-spin">🌀</span><span>Mengambil...</span>`;
+      showToast("Mahiru sedang mengambil foto layar laptop...");
+
+      try {
+        const res = await fetch("/api/laptop/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "screenshot" })
+        });
+        const data = await res.json();
+        if (data.image_url) {
+          if (placeholder) placeholder.classList.add("hidden");
+          if (img) {
+            img.src = data.image_url + "?t=" + new Date().getTime();
+            img.classList.remove("hidden");
+          }
+          showToast("Screenshot berhasil diambil! 📸");
+          setTimeout(loadLaptopStatus, 1000);
+        } else {
+          showToast(data.detail || "Gagal mengambil screenshot", true);
+        }
+      } catch (e) {
+        showToast("Error saat mengambil screenshot", true);
+      } finally {
+        if (btn) {
+          btn.innerHTML = `<i data-lucide="camera" class="w-3.5 h-3.5"></i><span>Ambil Screenshot</span>`;
+          lucide.createIcons();
+        }
+      }
+    }
+
+    function openCustomUrl() {
+      const input = document.getElementById("customUrlInput");
+      const url = input.value.trim();
+      if (!url) {
+        showToast("Ketik URL website terlebih dahulu", true);
+        return;
+      }
+      triggerLaptopAction("open_browser", url);
+      input.value = "";
+    }
+
+    function confirmShutdown() {
+      if (confirm("Yakin ingin mematikan laptop? Mahiru akan mengeksekusi shutdown dalam 10 detik.")) {
+        triggerLaptopAction("shutdown");
+      }
+    }
+
+    function openImageLightbox(src) {
+      const modal = document.getElementById("imageLightboxModal");
+      const img = document.getElementById("lightboxImg");
+      if (modal && img) {
+        img.src = src;
+        modal.classList.remove("hidden");
+      }
+    }
+
+    function closeImageLightbox() {
+      const modal = document.getElementById("imageLightboxModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
     // Initialize
+    
+    // =========================================================================
+    // THEME ENGINE (Mahiru Cozy Cream vs Dusk Twilight)
+    // =========================================================================
+    let currentUiTheme = localStorage.getItem("mahiru_theme") || "cream";
+
+    function applyTheme(theme) {
+      currentUiTheme = theme;
+      localStorage.setItem("mahiru_theme", theme);
+      const body = document.body;
+      const icon = document.getElementById("themeIcon");
+      if (theme === "cream") {
+        body.classList.add("theme-cream");
+        body.classList.remove("theme-dusk");
+        if (icon) {
+          icon.setAttribute("data-lucide", "sun");
+          icon.className = "w-4 h-4 text-amber-500";
+        }
+      } else {
+        body.classList.remove("theme-cream");
+        body.classList.add("theme-dusk");
+        if (icon) {
+          icon.setAttribute("data-lucide", "moon");
+          icon.className = "w-4 h-4 text-pink-400";
+        }
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function toggleTheme() {
+      const nextTheme = currentUiTheme === "cream" ? "dusk" : "cream";
+      applyTheme(nextTheme);
+      showToast(nextTheme === "cream" ? "🌸 Tema Mahiru Tenshi (Cozy Cream) Aktif!" : "🌙 Tema Twilight (Dusk) Aktif!");
+    }
+
     window.addEventListener("DOMContentLoaded", () => {
+      applyTheme(currentUiTheme);
+      let out = [];
+      const w = window.innerWidth;
+      document.querySelectorAll('*').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.right > w + 2) {
+          out.push(el.tagName + ' #' + el.id + ' .' + el.className.split(' ').slice(0, 3).join('.') + ' (right:' + Math.round(r.right) + ' > ' + w + ')');
+        }
+      });
+      console.log("=== OVERFLOW ELEMENTS (" + out.length + ") ===");
+      out.slice(0, 15).forEach(x => console.log("   " + x));
+
       fetchTasks();
       fetchMahiruStatus();
+      loadLaptopStatus();
       lucide.createIcons();
       // Auto-poll tasks and status every 15 seconds
       setInterval(() => {
         fetchTasks();
+        if (currentView === 'remote') {
+          loadLaptopStatus();
+        }
       }, 15000);
     });
+  
   </script>
+
 </body>
 </html>
