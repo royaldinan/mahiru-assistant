@@ -13,24 +13,26 @@
       theme: {
         extend: {
           colors: {
-            canvas: '#08090d',
-            shell: '#0c0e14',
+            canvas: '#0e0b11',
+            shell: '#141018',
             surface: {
-              50: '#11141d',
-              100: '#151924',
-              200: '#1a1f2e',
-              300: '#22283a'
+              50: '#1b1522',
+              100: '#221b2a',
+              200: '#2a2134',
+              300: '#352942'
             },
             mahiru: {
               sakura: '#fb7185',
               rose: '#f43f5e',
-              glow: 'rgba(251, 113, 133, 0.15)'
+              warm: '#f472b6',
+              blush: '#fbcfe8',
+              glow: 'rgba(251, 113, 133, 0.2)'
             },
             telemetry: {
               cyan: '#38bdf8',
-              emerald: '#10b981',
-              amber: '#f59e0b',
-              flame: '#ef4444'
+              emerald: '#34d399',
+              amber: '#fbbf24',
+              flame: '#f87171'
             }
           }
         }
@@ -196,106 +198,321 @@
     }
   
     /* ========================================================================= */
-    /* MAHIRU COZY CREAM THEME (TENSHI-SAMA SIGNATURE)                           */
-    /* Inspired by Color Hunt Warm Cream & Rose Palettes                         */
+    /* MAHIRU WARM ROMANCE & LAYERED GRADIENT PALETTE                            */
+    /* Rich Warmth, High-Contrast Typography & Tactile Visual Novel Depth        */
     /* ========================================================================= */
     body.theme-cream {
-      background-color: #fcf9f5 !important;
-      background-image: radial-gradient(at 0% 0%, rgba(251, 113, 133, 0.08) 0px, transparent 50%),
-                        radial-gradient(at 100% 100%, rgba(245, 158, 11, 0.06) 0px, transparent 50%) !important;
-      color: #2e1e28 !important;
+      background-color: #fff1eb !important;
+      background-image: 
+        radial-gradient(circle at 10% 15%, rgba(254, 205, 211, 0.45) 0%, transparent 40%),
+        radial-gradient(circle at 90% 85%, rgba(254, 240, 138, 0.3) 0%, transparent 45%),
+        radial-gradient(circle at 50% 50%, rgba(255, 228, 230, 0.25) 0%, transparent 60%),
+        linear-gradient(135deg, #fff1eb 0%, #fde2e4 45%, #fff5f0 100%) !important;
+      background-attachment: fixed !important;
+      color: #2b1320 !important;
     }
+
+    /* 1. Header with Translucent Warm Frost */
     body.theme-cream header {
-      background: #ffffff !important;
-      border-bottom: 1px solid rgba(244, 114, 182, 0.22) !important;
-      box-shadow: 0 4px 20px -4px rgba(244, 114, 182, 0.12) !important;
+      background: rgba(255, 255, 255, 0.9) !important;
+      backdrop-filter: blur(16px) !important;
+      -webkit-backdrop-filter: blur(16px) !important;
+      border-bottom: 1px solid rgba(244, 114, 182, 0.25) !important;
+      box-shadow: 0 4px 20px -4px rgba(225, 29, 72, 0.08) !important;
     }
     body.theme-cream nav {
-      background: #fff2f5 !important;
-      border: 1px solid rgba(244, 114, 182, 0.25) !important;
+      background: linear-gradient(180deg, #fff0f3 0%, #ffe8ed 100%) !important;
+      border: 1px solid rgba(244, 114, 182, 0.3) !important;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04) !important;
     }
+
+    /* 2. Layered Studio Panels (Frosted Rose White) */
     body.theme-cream .studio-panel {
-      background: #ffffff !important;
-      border: 1px solid rgba(244, 114, 182, 0.22) !important;
-      box-shadow: 0 10px 30px -4px rgba(244, 114, 182, 0.12), 0 4px 12px rgba(0, 0, 0, 0.02) !important;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 248, 250, 0.93) 100%) !important;
+      border: 1px solid rgba(244, 114, 182, 0.25) !important;
+      box-shadow: 0 16px 36px -8px rgba(225, 29, 72, 0.09), 0 4px 12px rgba(0, 0, 0, 0.02), inset 0 1px 0 #ffffff !important;
     }
+
+    /* 3. Layered Interactive Cards (Warm Gradient & Delicate Border) */
     body.theme-cream .studio-card {
-      background: #fffafa !important;
-      border: 1px solid rgba(244, 114, 182, 0.18) !important;
-      box-shadow: 0 4px 16px -2px rgba(244, 114, 182, 0.08), 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+      background: linear-gradient(180deg, #ffffff 0%, #fff7f9 100%) !important;
+      border: 1px solid rgba(244, 114, 182, 0.2) !important;
+      box-shadow: 0 4px 14px -2px rgba(244, 114, 182, 0.07), inset 0 1px 0 #ffffff !important;
     }
     body.theme-cream .studio-card:hover {
-      border-color: rgba(244, 114, 182, 0.38) !important;
-      background: #ffffff !important;
+      border-color: rgba(244, 114, 182, 0.45) !important;
+      box-shadow: 0 8px 24px -4px rgba(244, 114, 182, 0.15), inset 0 1px 0 #ffffff !important;
+      background: linear-gradient(180deg, #ffffff 0%, #fff4f7 100%) !important;
     }
+
+    /* 4. Tactile Warm Keycap Buttons */
     body.theme-cream .keycap-btn {
       background: linear-gradient(180deg, #ffffff 0%, #fff1f4 100%) !important;
       border: 1px solid rgba(244, 114, 182, 0.28) !important;
-      color: #38232e !important;
-      box-shadow: 0 2px 4px rgba(244, 114, 182, 0.12), inset 0 1px 0 #ffffff !important;
+      color: #3b1828 !important;
+      box-shadow: 0 2px 5px rgba(244, 114, 182, 0.12), inset 0 1px 0 #ffffff !important;
     }
     body.theme-cream .keycap-btn:hover {
-      background: linear-gradient(180deg, #fff5f7 0%, #ffe4eb 100%) !important;
-      border-color: rgba(244, 114, 182, 0.45) !important;
-      color: #20111a !important;
+      background: linear-gradient(180deg, #fff5f7 0%, #fed7e2 100%) !important;
+      border-color: rgba(244, 114, 182, 0.5) !important;
+      color: #200d18 !important;
+      box-shadow: 0 3px 8px rgba(244, 114, 182, 0.2), inset 0 1px 0 #ffffff !important;
     }
     body.theme-cream .keycap-btn:active {
-      background: #ffe4eb !important;
-      transform: translateY(1px);
+      background: #fed7e2 !important;
+      transform: translateY(1px) !important;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08) !important;
     }
+
+    /* 5. Sharp High-Contrast Typography */
     body.theme-cream .text-white {
-      color: #2e1e28 !important;
+      color: #2b1320 !important;
     }
-    body.theme-cream .text-neutral-400 {
-      color: #785d6e !important;
+    body.theme-cream .text-neutral-100 {
+      color: #2b1320 !important;
+    }
+    body.theme-cream .text-neutral-200 {
+      color: #3b1828 !important;
     }
     body.theme-cream .text-neutral-300 {
-      color: #4a3442 !important;
+      color: #4a2436 !important;
+    }
+    body.theme-cream .text-neutral-400 {
+      color: #6e465a !important;
     }
     body.theme-cream .text-neutral-500 {
-      color: #9d8594 !important;
+      color: #8c6779 !important;
     }
+
+    /* 6. Form Inputs & Search Bar */
     body.theme-cream input,
     body.theme-cream textarea,
-    body.theme-cream select,
-    body.theme-cream .bg-black\/40,
-    body.theme-cream .bg-black\/50,
-    body.theme-cream .bg-black\/60 {
+    body.theme-cream select {
       background-color: #ffffff !important;
-      border-color: rgba(244, 114, 182, 0.25) !important;
-      color: #2e1e28 !important;
+      border: 1px solid rgba(244, 114, 182, 0.3) !important;
+      color: #2b1320 !important;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03) !important;
     }
     body.theme-cream input::placeholder,
     body.theme-cream textarea::placeholder {
-      color: #a893a0 !important;
+      color: #a07f90 !important;
     }
     body.theme-cream input:focus,
     body.theme-cream textarea:focus,
     body.theme-cream select:focus {
-      border-color: #fb7185 !important;
-      box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.18) !important;
+      border-color: #f43f5e !important;
+      box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.15) !important;
+      background-color: #ffffff !important;
     }
-    body.theme-cream .vn-dialogue-box {
-      background: linear-gradient(135deg, #fff5f7 0%, #fff0f3 100%) !important;
+
+    /* 7. Task Card Elements (Replacing Dull Gray Pills with Warm Accents) */
+    body.theme-cream .task-theme-pill {
+      background: linear-gradient(180deg, #fff0f4 0%, #ffe4eb 100%) !important;
+      border: 1px solid rgba(244, 114, 182, 0.28) !important;
+      color: #581c35 !important;
+    }
+    body.theme-cream .task-date-pill {
+      background: linear-gradient(180deg, #fff9f5 0%, #ffedd5 100%) !important;
+      border: 1px solid rgba(249, 115, 22, 0.25) !important;
+      color: #7c2d12 !important;
+    }
+    body.theme-cream .task-notes-box {
+      background: linear-gradient(180deg, #fffdf8 0%, #fef3c7 100%) !important;
+      border: 1px solid rgba(245, 158, 11, 0.25) !important;
+      color: #78350f !important;
+    }
+
+    /* 8. Chat View Cohesive Architecture (No Jarring Black Headers!) */
+    body.theme-cream #chatHeader {
+      background: linear-gradient(180deg, #fff0f3 0%, #ffe5ec 100%) !important;
+      border-bottom: 1px solid rgba(244, 114, 182, 0.25) !important;
+    }
+    body.theme-cream #chatFooter {
+      background: linear-gradient(180deg, #ffe5ec 0%, #fff0f3 100%) !important;
+      border-top: 1px solid rgba(244, 114, 182, 0.25) !important;
+    }
+    body.theme-cream #chatMessages {
+      background: radial-gradient(circle at 50% 25%, rgba(254, 205, 211, 0.22) 0%, transparent 65%), #fff8fa !important;
+    }
+
+    /* 9. Chat Message Bubbles */
+    body.theme-cream .chat-bubble-mahiru {
+      background: linear-gradient(135deg, #ffffff 0%, #fff0f4 100%) !important;
       border: 1px solid rgba(251, 113, 133, 0.35) !important;
-      box-shadow: 0 8px 24px -4px rgba(251, 113, 133, 0.15) !important;
+      color: #2b101e !important;
+      box-shadow: 0 4px 14px rgba(244, 114, 182, 0.1) !important;
+    }
+    body.theme-cream .chat-bubble-user {
+      background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(255, 255, 255, 0.25) !important;
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25) !important;
+    }
+    body.theme-cream .chat-bubble-user * {
+      color: #ffffff !important;
+    }
+
+    /* 10. Visual Novel Japanese Dialogue Box */
+    body.theme-cream .vn-dialogue-box {
+      background: linear-gradient(135deg, #fff2f5 0%, #ffe4eb 100%) !important;
+      border: 1px solid rgba(251, 113, 133, 0.4) !important;
+      box-shadow: 0 6px 18px -2px rgba(251, 113, 133, 0.15) !important;
     }
     body.theme-cream .vn-dialogue-box * {
-      color: #2e1e28;
+      color: #2e1020 !important;
     }
-    body.theme-cream .primary-btn,
-    body.theme-cream .primary-btn *,
-    body.theme-cream [class*="bg-rose-"],
-    body.theme-cream [class*="bg-rose-"] *,
-    body.theme-cream [class*="bg-gradient-"] *,
-    body.theme-cream #cctvExitFsBtn * {
-      color: #ffffff !important;
+    body.theme-cream .vn-dialogue-box .text-pink-50 {
+      color: #501730 !important;
+    }
+
+    /* 11. CCTV Surveillance Cockpit - High Contrast Telemetry Bar */
+    body.theme-cream #cctvTelemetryBar {
+      background: linear-gradient(90deg, #18131e 0%, #251a2d 100%) !important;
+      border: 1px solid rgba(244, 114, 182, 0.3) !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+    }
+    body.theme-cream #cctvTelemetryBar .text-cyan-300 {
+      color: #38bdf8 !important;
+    }
+    body.theme-cream #cctvTelemetryBar #cctvHudClock {
+      color: #fbbf24 !important;
     }
     body.theme-cream #cctvMonitorContainer {
       background-color: #0c0a0e !important;
+      border: 1px solid rgba(244, 114, 182, 0.25) !important;
     }
-    body.theme-cream #cctvHudClock {
-      color: #d97706 !important;
+
+    /* 12. Primary Buttons & Badges */
+    body.theme-cream .primary-btn {
+      background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.3) !important;
+      color: #ffffff !important;
+      box-shadow: 0 4px 14px rgba(244, 63, 94, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+    }
+    body.theme-cream .primary-btn:hover {
+      background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%) !important;
+      box-shadow: 0 6px 18px rgba(244, 63, 94, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+    }
+    body.theme-cream .primary-btn *,
+    body.theme-cream [class*="bg-rose-600"] *,
+    body.theme-cream [class*="bg-rose-500"] *,
+    body.theme-cream #cctvExitFsBtn * {
+      color: #ffffff !important;
+    }
+
+    /* 13. Mobile Bottom Navigation Bar */
+    body.theme-cream #mobileBottomNav {
+      background: rgba(255, 255, 255, 0.95) !important;
+      backdrop-filter: blur(16px) !important;
+      -webkit-backdrop-filter: blur(16px) !important;
+      border-top: 1px solid rgba(244, 114, 182, 0.25) !important;
+      box-shadow: 0 -4px 20px -4px rgba(225, 29, 72, 0.08) !important;
+    }
+    body.theme-cream #mobileBottomNav button {
+      color: #785d6e !important;
+    }
+    body.theme-cream #mobileBottomNav button[class*="text-rose-"],
+    body.theme-cream #mobileBottomNav button[class*="text-amber-"] {
+      color: #e11d48 !important;
+      font-weight: 700 !important;
+    }
+
+    /* 14. Top Navigation View Controller */
+    body.theme-cream nav button[class*="bg-white"],
+    body.theme-cream nav button.font-semibold,
+    body.theme-cream nav button.font-bold {
+      background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(255, 255, 255, 0.4) !important;
+      box-shadow: 0 2px 8px rgba(244, 63, 94, 0.3) !important;
+    }
+    body.theme-cream nav button[class*="bg-white"] *,
+    body.theme-cream nav button.font-semibold *,
+    body.theme-cream nav button.font-bold * {
+      color: #ffffff !important;
+    }
+    body.theme-cream nav button[class*="text-neutral-400"] {
+      color: #785d6e !important;
+    }
+    body.theme-cream nav button[class*="text-neutral-400"]:hover {
+      background: rgba(244, 114, 182, 0.12) !important;
+      color: #2b1320 !important;
+    }
+
+    /* 15. Theme & Status Filter Buttons */
+    body.theme-cream .theme-btn {
+      background: #ffffff !important;
+      border: 1px solid rgba(244, 114, 182, 0.25) !important;
+      color: #6e465a !important;
+      box-shadow: 0 1px 3px rgba(244, 114, 182, 0.08) !important;
+    }
+    body.theme-cream .theme-btn:hover {
+      background: #fff0f3 !important;
+      border-color: rgba(244, 114, 182, 0.45) !important;
+      color: #2b1320 !important;
+    }
+    body.theme-cream .theme-btn.active,
+    body.theme-cream .theme-btn[class*="bg-rose-500"] {
+      background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.4) !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 8px rgba(244, 63, 94, 0.3) !important;
+    }
+    body.theme-cream #statusBtnSemua,
+    body.theme-cream #statusBtnPending,
+    body.theme-cream #statusBtnCompleted {
+      color: #6e465a !important;
+    }
+    body.theme-cream #statusBtnSemua.active-status,
+    body.theme-cream #statusBtnPending.active-status,
+    body.theme-cream #statusBtnCompleted.active-status,
+    body.theme-cream button[id^="statusBtn"].bg-rose-500,
+    body.theme-cream button[id^="statusBtn"][class*="bg-white"] {
+      background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%) !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 6px rgba(244, 63, 94, 0.25) !important;
+    }
+
+    /* 16. Modals Overlay & Panels */
+    body.theme-cream #taskModal,
+    body.theme-cream #settingsModal,
+    body.theme-cream #syncModal {
+      background-color: rgba(35, 18, 28, 0.65) !important;
+      backdrop-filter: blur(8px) !important;
+      -webkit-backdrop-filter: blur(8px) !important;
+    }
+
+    /* 17. Remote Cockpit Inner Sub-panels (No Jarring Black Blocks) */
+    body.theme-cream #remoteView .bg-black\/40,
+    body.theme-cream #remoteView .bg-black\/30,
+    body.theme-cream #remoteView .bg-black\/50,
+    body.theme-cream #remoteView .bg-black\/60 {
+      background-color: #ffffff !important;
+      border-color: rgba(244, 114, 182, 0.22) !important;
+      color: #2b1320 !important;
+    }
+    body.theme-cream #remoteCpu,
+    body.theme-cream #remoteRam {
+      color: #2b1320 !important;
+    }
+    body.theme-cream #remoteActiveWin {
+      background-color: #fff7f9 !important;
+      border-color: rgba(244, 114, 182, 0.25) !important;
+      color: #4a2436 !important;
+    }
+    body.theme-cream #cmdLogBox {
+      background-color: #20101b !important;
+      border-color: rgba(244, 114, 182, 0.3) !important;
+      color: #fbcfe8 !important;
+    }
+    body.theme-cream #cmdLogBox div {
+      color: #fbcfe8 !important;
+    }
+
+    /* 18. Avatar Online Dot & Indicators */
+    body.theme-cream header .border-\[\#0a0c12\],
+    body.theme-cream #chatHeader .border-\[\#0c0e14\] {
+      border-color: #ffffff !important;
     }
 
   </style>
@@ -452,12 +669,13 @@
           <div class="studio-card p-3.5 rounded-2xl space-y-2.5">
             <span class="text-[10px] font-mono text-neutral-400 tracking-wider uppercase block">Kategori Tema</span>
             <div class="flex flex-wrap gap-1.5 text-xs" id="themeFilterContainer">
-              <button onclick="setThemeFilter('Semua')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.12] text-white font-semibold text-[11px] border border-white/[0.1]">Semua</button>
-              <button onclick="setThemeFilter('Kuliah')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">🎓 Kuliah</button>
-              <button onclick="setThemeFilter('Skripsi')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">📚 Skripsi</button>
-              <button onclick="setThemeFilter('Project')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💻 Project</button>
-              <button onclick="setThemeFilter('Pekerjaan')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💼 Pekerjaan</button>
-              <button onclick="setThemeFilter('Pribadi')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💌 Pribadi</button>
+              <button id="chipThemeSemua" onclick="setThemeFilter('Semua')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.12] text-white font-semibold text-[11px] border border-white/[0.1]">Semua</button>
+              <button id="chipThemeKuliah" onclick="setThemeFilter('Kuliah')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">🎓 Kuliah</button>
+              <button id="chipThemeSkripsi" onclick="setThemeFilter('Skripsi')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">📚 Skripsi</button>
+              <button id="chipThemeProject" onclick="setThemeFilter('Project')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💻 Project</button>
+              <button id="chipThemePekerjaan" onclick="setThemeFilter('Pekerjaan')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💼 Pekerjaan</button>
+              <button id="chipThemePribadi" onclick="setThemeFilter('Pribadi')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💌 Pribadi</button>
+              <button id="chipThemeRumah" onclick="setThemeFilter('Rumah')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">🏡 Rumah</button>
             </div>
           </div>
 
@@ -573,7 +791,7 @@
         </div>
 
         <!-- Telemetry Status Bar (OUTSIDE VIDEO FRAME - Clean & Unobstructed!) -->
-        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/40 border border-white/[0.06] text-[10px] sm:text-[11px] font-mono">
+        <div id="cctvTelemetryBar" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/40 border border-white/[0.06] text-[10px] sm:text-[11px] font-mono">
           <div class="flex items-center gap-2 text-cyan-300 font-medium">
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
             <span class="tracking-wide">CAM-01 // HP WIDE VISION HD</span>
@@ -854,7 +1072,7 @@
       <div class="studio-panel rounded-3xl overflow-hidden flex flex-col h-[75vh] max-h-[820px] shadow-2xl">
         
         <!-- Chat Header -->
-        <div class="p-4 border-b border-white/[0.07] bg-[#0c0e14] flex items-center justify-between">
+        <div id="chatHeader" class="p-4 border-b border-white/[0.07] bg-[#0c0e14] flex items-center justify-between">
           <div class="flex items-center gap-3">
             <div class="relative cursor-pointer" onclick="sapaMahiru('cheer')">
               <img id="chatAvatar" src="/static/assets/mahiru_welcome.jpg" alt="Mahiru" class="w-10 h-10 rounded-xl object-cover border border-rose-500/30" />
@@ -895,7 +1113,7 @@
         </div>
 
         <!-- Chat Input Deck -->
-        <div class="p-3 sm:p-4 bg-[#0c0e14] border-t border-white/[0.07] space-y-2">
+        <div id="chatFooter" class="p-3 sm:p-4 bg-[#0c0e14] border-t border-white/[0.07] space-y-2">
           
           <!-- Quick Suggestion Chips -->
           <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1 text-[11px]">
@@ -930,7 +1148,7 @@
   <!-- ========================================================================= -->
   <!-- 3. BOTTOM NAVIGATION FOR MOBILE -->
   <!-- ========================================================================= -->
-  <div class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0a0c12]/95 backdrop-blur-md border-t border-white/[0.08] p-2 flex items-center justify-around text-xs">
+  <div id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0a0c12]/95 backdrop-blur-md border-t border-white/[0.08] p-2 flex items-center justify-around text-xs">
     <button id="bottomNavTasks" onclick="switchView('tasks')" class="flex flex-col items-center gap-1 text-rose-400 font-bold text-[11px] transition">
       <i data-lucide="check-square" class="w-4 h-4"></i>
       <span>Tugas</span>
@@ -1041,7 +1259,7 @@
           <div class="flex items-center gap-4">
             <label class="flex items-center gap-2 cursor-pointer text-xs text-white">
               <input type="checkbox" id="formRemindWa" checked class="rounded border-white/20 text-rose-600 focus:ring-rose-500 w-4 h-4 bg-gray-900" />
-              <span>📱 WhatsApp Fonnte</span>
+              <span>📱 WhatsApp (Baileys)</span>
             </label>
             <label class="flex items-center gap-2 cursor-pointer text-xs text-white">
               <input type="checkbox" id="formRemindDiscord" checked class="rounded border-white/20 text-rose-600 focus:ring-rose-500 w-4 h-4 bg-gray-900" />
@@ -1420,7 +1638,7 @@
               
               <!-- Header Card: Category & Priority -->
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs px-2.5 py-0.5 rounded-lg bg-black/40 border border-white/[0.08] text-neutral-300 font-medium flex items-center gap-1 font-mono text-[11px]">
+                <span class="task-theme-pill text-xs px-2.5 py-0.5 rounded-lg bg-black/40 border border-white/[0.08] text-neutral-300 font-semibold flex items-center gap-1 font-mono text-[11px]">
                   <span>${themeEmoji}</span>
                   <span>${t.theme || 'Kuliah'}</span>
                 </span>
@@ -1434,17 +1652,17 @@
                 <h4 class="font-bold text-sm text-white leading-snug flex items-start gap-2 ${isCompleted ? 'line-through text-neutral-500' : ''}">
                   <span>${escapeHtml(t.title)}</span>
                 </h4>
-                ${t.keperluan ? `<p class="text-xs text-neutral-400 mt-0.5">${escapeHtml(t.keperluan)}</p>` : ''}
+                ${t.keperluan ? `<p class="text-xs text-neutral-400 mt-0.5 leading-relaxed">${escapeHtml(t.keperluan)}</p>` : ''}
               </div>
 
               <!-- Due Date & Urgency Countdown -->
-              <div class="p-2 rounded-xl bg-black/30 border border-white/[0.06] flex items-center justify-between text-xs">
+              <div class="task-date-pill p-2 rounded-xl bg-black/30 border border-white/[0.06] flex items-center justify-between text-xs">
                 <div class="flex items-center gap-1.5 text-neutral-300 font-mono text-[11px]">
-                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-cyan-400"></i>
-                  <span>${dateDisplay}</span>
+                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-rose-500"></i>
+                  <span class="font-semibold">${dateDisplay}</span>
                 </div>
                 ${!isCompleted && t.urgency_label ? `
-                  <span class="text-[11px] font-mono font-bold ${isOverdue ? 'text-rose-400 font-extrabold' : isUrgent ? 'text-amber-300 font-extrabold' : 'text-neutral-400'}">
+                  <span class="text-[11px] font-mono font-bold ${isOverdue ? 'text-rose-500 font-extrabold' : isUrgent ? 'text-amber-500 font-extrabold' : 'text-neutral-400'}">
                     ${t.urgency_label}
                   </span>
                 ` : ''}
@@ -1452,7 +1670,7 @@
 
               <!-- Notes if exists -->
               ${t.notes ? `
-                <p class="text-xs text-neutral-400 line-clamp-2 bg-black/20 p-2 rounded-xl border border-white/[0.04] font-mono text-[11px]">
+                <p class="task-notes-box text-xs text-neutral-400 line-clamp-2 bg-black/20 p-2 rounded-xl border border-white/[0.04] font-mono text-[11px]">
                   📝 ${escapeHtml(t.notes)}
                 </p>
               ` : ''}
@@ -1557,12 +1775,12 @@
       currentStatus = status;
       const tabs = ["Semua", "pending", "completed"];
       tabs.forEach(t => {
-        const el = document.getElementById(`tabStatus${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        const el = document.getElementById(`statusBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
         if (el) {
           if (t === status) {
-            el.className = "px-3.5 py-1.5 rounded-xl transition text-white bg-rose-600 font-bold shadow";
+            el.className = "px-3 py-1.5 rounded-lg bg-rose-500 text-white font-semibold text-[11px] shadow-sm transition active-status";
           } else {
-            el.className = "px-3.5 py-1.5 rounded-xl text-rose-300/70 hover:text-white transition";
+            el.className = "px-3 py-1.5 rounded-lg text-neutral-400 hover:text-white text-[11px] transition";
           }
         }
       });
@@ -1576,9 +1794,9 @@
         const el = document.getElementById(`chipTheme${th}`);
         if (el) {
           if (th === theme) {
-            el.className = "px-2.5 py-1 rounded-xl text-xs font-bold bg-rose-500/30 text-rose-200 border border-rose-400/40 shrink-0 transition";
+            el.className = "theme-btn px-2.5 py-1 rounded-lg bg-rose-500 text-white font-semibold text-[11px] border border-rose-400/40 shadow-sm transition active";
           } else {
-            el.className = "px-2.5 py-1 rounded-xl text-xs font-medium text-rose-300/70 hover:text-rose-100 bg-black/20 hover:bg-rose-900/30 border border-rose-500/15 shrink-0 transition";
+            el.className = "theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px] transition";
           }
         }
       });
@@ -2067,10 +2285,10 @@
       if (sender === "user") {
         msgDiv.className = "flex items-end justify-end gap-2.5 max-w-[85%] sm:max-w-[75%] ml-auto";
         msgDiv.innerHTML = `
-          <div class="p-3 sm:p-3.5 rounded-2xl bg-white/[0.08] border border-white/[0.12] text-white text-xs sm:text-sm leading-relaxed shadow-sm">
+          <div class="chat-bubble-user p-3 sm:p-3.5 rounded-2xl bg-white/[0.08] border border-white/[0.12] text-white text-xs sm:text-sm leading-relaxed shadow-sm font-medium">
             ${escapeHtml(text)}
           </div>
-          <div class="w-8 h-8 rounded-xl keycap-btn flex items-center justify-center shrink-0 text-xs text-neutral-300 font-mono">
+          <div class="w-8 h-8 rounded-xl keycap-btn flex items-center justify-center shrink-0 text-xs text-neutral-300 font-mono font-bold">
             U
           </div>
         `;
@@ -2191,9 +2409,9 @@
         msgDiv.className = "flex items-start gap-3 max-w-[90%] sm:max-w-[82%]";
         msgDiv.innerHTML = `
           <img src="${moodInfo.img}" class="w-8 h-8 rounded-xl object-cover shrink-0 mt-0.5 border border-white/[0.1] shadow">
-          <div class="p-3.5 sm:p-4 rounded-2xl studio-card text-xs sm:text-sm text-neutral-200 leading-relaxed shadow space-y-2">
+          <div class="chat-bubble-mahiru p-3.5 sm:p-4 rounded-2xl studio-card text-xs sm:text-sm text-neutral-200 leading-relaxed shadow space-y-2">
             ${japaneseVoiceBox}
-            <div class="text-neutral-100 font-normal leading-relaxed">${escapeHtml(text)}</div>
+            <div class="text-neutral-100 font-medium leading-relaxed">${escapeHtml(text)}</div>
             ${fileDownloadBox}
             ${imagePreview}
             ${actionTag}
