@@ -1267,9 +1267,9 @@ def transcribe_audio_file(audio_path: str) -> str:
     if not model or not os.path.exists(audio_path):
         return ""
     try:
-        segments, _ = model.transcribe(audio_path, language="id", beam_size=1)
+        segments, _ = model.transcribe(audio_path, language="id", beam_size=1, condition_on_previous_text=False)
         text = " ".join([s.text.strip() for s in segments]).strip()
-        hallucinations = ["terima kasih", "subtitle by", "amara.org", "discord", "transcribed by", "watching", "you", "thanks for watching"]
+        hallucinations = ["terima kasih", "subtitle by", "amara.org", "discord", "transcribed by", "watching", "you", "thanks for watching", "terima kasih telah menonton"]
         if text.lower() in hallucinations or len(text) < 2:
             return ""
         return text

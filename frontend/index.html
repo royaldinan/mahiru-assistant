@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Mahiru OS — Intelligent Companion & Workstation</title>
   
+  <script>
+    // Silent auto-upgrade ke HTTPS Tailscale jika dibuka lewat IP Tailscale via HTTP
+    if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+      if (location.hostname.startsWith('100.') || location.hostname.includes('.ts.net')) {
+        window.location.replace('https://laptop-f9mtud9o.tailc4e1ca.ts.net' + location.pathname + location.search);
+      }
+    }
+  </script>
+  
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -3081,165 +3090,11 @@
     let voiceCallTimerInterval = null;
     let voiceCallStartTime = null;
     let voiceCallIsMuted = false;
-    let voiceCallIsSpeaking = false;
     let voiceCallCurrentAudio = null;
     let voiceCallAnimFrame = null;
     let voiceCallIsProcessing = false;
-    let voiceCallRecognition = null;
-    let voiceCallSpeechTimer = null;
     let voiceCallMaxUtteranceTimer = null;
-    let voiceCallLastRecognizedText = "";
     let voiceCallBaselineNoise = 12;
-
-    function initSpeechRecognition() {
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) {
-        console.log("[Voice Call] Web Speech API tidak didukung browser, memakai mode Audio VAD");
-        return null;
-      }
-      try {
-        const rec = new SpeechRec();
-        rec.continuous = true;
-        rec.interimResults = true;
-        rec.lang = 'id-ID';
-
-        rec.onresult = (event) => {
-          if (!voiceCallActive) return;
-          let interimTranscript = '';
-          let finalTranscript = '';
-
-          for (let i = event.resultIndex; i < event.results.length; ++i) {
-            const transcript = event.results[i][0].transcript;
-            if (event.results[i].isFinal) {
-              finalTranscript += transcript;
-            } else {
-              interimTranscript += transcript;
-            }
-          }
-
-          const textToShow = (finalTranscript || interimTranscript || '').trim();
-          if (textToShow && textToShow.length > 0) {
-            // Barge-in: user memotong saat Mahiru sedang berbicara
-            if (voiceCallCurrentAudio && !voiceCallCurrentAudio.paused) {
-              console.log("[Voice Call] Barge-in via Speech Recognition! Hentikan suara Mahiru.");
-              voiceCallCurrentAudio.pause();
-              voiceCallCurrentAudio = null;
-              voiceCallIsProcessing = false;
-            }
-
-            const userBubble = document.getElementById("voiceCallUserBubble");
-            const userTextSpan = document.getElementById("voiceCallUserTextSpan");
-            const statusEl = document.getElementById("voiceCallStatus");
-            if (userBubble) userBubble.classList.remove("hidden");
-            if (userTextSpan) userTextSpan.textContent = `"${textToShow}"`;
-            if (statusEl && !voiceCallIsProcessing) {
-              statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span><span>Kamu sedang berbicara... 🎙️</span>`;
-            }
-
-            voiceCallLastRecognizedText = textToShow;
-
-            // Debounce selesai bicara (850ms hening) -> langsung kirim teks tanpa nunggu upload webm
-            if (voiceCallSpeechTimer) clearTimeout(voiceCallSpeechTimer);
-            voiceCallSpeechTimer = setTimeout(() => {
-              if (voiceCallActive && voiceCallLastRecognizedText && !voiceCallIsProcessing) {
-                const textToSend = voiceCallLastRecognizedText;
-                voiceCallLastRecognizedText = "";
-                sendVoiceCallText(textToSend);
-              }
-            }, 850);
-          }
-        };
-
-        rec.onerror = (e) => {
-          console.warn("[Voice Call] Speech Recognition error:", e.error);
-        };
-
-        rec.onend = () => {
-          if (voiceCallActive && voiceCallRecognition) {
-            try { voiceCallRecognition.start(); } catch (e) {}
-          }
-        };
-
-        return rec;
-      } catch (e) {
-        console.warn("[Voice Call] Init SpeechRec error:", e);
-        return null;
-      }
-    }
-
-    async function sendVoiceCallText(text) {
-      if (!voiceCallActive || !text || text.trim().length === 0 || voiceCallIsProcessing) return;
-      voiceCallIsProcessing = true;
-
-      const statusEl = document.getElementById("voiceCallStatus");
-      const mahiruTextSpan = document.getElementById("voiceCallMahiruTextSpan");
-      if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-spin"></span><span>Mahiru sedang berpikir... 💭</span>`;
-      if (mahiruTextSpan) mahiruTextSpan.textContent = `Mahiru sedang memikirkan jawaban manis untukmu sayang...`;
-
-      const formData = new FormData();
-      formData.append("text", text.trim());
-
-      try {
-        const res = await fetch("/api/voice_call", {
-          method: "POST",
-          body: formData
-        });
-        const data = await res.json();
-
-        if (data.status) {
-          if (data.user_text) {
-            const userBubble = document.getElementById("voiceCallUserBubble");
-            const userTextSpan = document.getElementById("voiceCallUserTextSpan");
-            if (userBubble) userBubble.classList.remove("hidden");
-            if (userTextSpan) userTextSpan.textContent = `"${data.user_text}"`;
-          }
-          if (mahiruTextSpan) mahiruTextSpan.textContent = `"${data.reply || ''}"`;
-
-          if (data.audio_url) {
-            if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-pink-400 animate-pulse"></span><span>Mahiru sedang berbicara... 🌸</span>`;
-            if (voiceCallCurrentAudio) {
-              voiceCallCurrentAudio.pause();
-              voiceCallCurrentAudio = null;
-            }
-            voiceCallCurrentAudio = new Audio(data.audio_url);
-            voiceCallCurrentAudio.onended = () => {
-              voiceCallCurrentAudio = null;
-              voiceCallIsProcessing = false;
-              if (statusEl && voiceCallActive) {
-                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
-              }
-            };
-            voiceCallCurrentAudio.onerror = () => {
-              voiceCallCurrentAudio = null;
-              voiceCallIsProcessing = false;
-              if (statusEl && voiceCallActive) {
-                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
-              }
-            };
-            voiceCallCurrentAudio.play().catch(e => {
-              console.warn("Audio play blocked:", e);
-              voiceCallIsProcessing = false;
-            });
-          } else {
-            voiceCallIsProcessing = false;
-            if (statusEl && voiceCallActive) {
-              statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
-            }
-          }
-        } else {
-          voiceCallIsProcessing = false;
-          if (statusEl && voiceCallActive) {
-            statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
-          }
-        }
-      } catch (err) {
-        console.error("sendVoiceCallText error:", err);
-        voiceCallIsProcessing = false;
-        if (statusEl && voiceCallActive) {
-          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
-        }
-      }
-    }
 
     async function startVoiceCall() {
       if (voiceCallActive) return;
@@ -3257,27 +3112,16 @@
       if (mahiruTextSpan) mahiruTextSpan.textContent = `"Bicaralah sayang, Mahiru mendengarkan kamu..."`;
       if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span>Menghubungkan ke Mahiru...</span>`;
       
-      // Periksa apakah browser mendukung mediaDevices (pada HTTP non-localhost mobile biasanya dibatasi)
+      // Auto-fallback jika mediaDevices belum tersedia di insecure context
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        console.warn("navigator.mediaDevices tidak tersedia di context ini (HTTP mobile)");
-        const httpsUrl = "https://laptop-f9mtud9o.tailc4e1ca.ts.net";
-        if (statusEl) statusEl.innerHTML = `<span class="text-amber-400 font-bold flex items-center gap-1.5">⚠️ Koneksi HTTP: Mic Diblokir Sistem Android</span>`;
-        const subtitleEl = document.getElementById("voiceCallSubtitle");
-        if (subtitleEl) {
-          subtitleEl.innerHTML = `
-            <div class="text-xs text-neutral-200 text-left space-y-2.5 p-3.5 bg-black/70 rounded-xl border border-rose-500/30 max-w-sm">
-              <p class="font-bold text-rose-300 flex items-center gap-1.5">🔒 Solusi Cepat (Mic Aktif Otomatis):</p>
-              <p class="text-neutral-300 text-[11.5px]">Android mewajibkan koneksi <b>HTTPS</b> aman untuk membuka izin mikrofon WebRTC.</p>
-              <a href="${httpsUrl}" target="_self" class="block text-center py-2.5 px-3 bg-gradient-to-r from-rose-500 to-pink-500 text-white font-bold rounded-lg shadow-md hover:opacity-90 active:scale-95 transition-all text-xs">
-                🚀 Beralih ke Versi HTTPS (Mic Aktif)
-              </a>
-              <div class="pt-1.5 border-t border-neutral-700/60 text-[11px] text-neutral-400">
-                <p>Di aplikasi APK: tap tombol ⚙️ di pojok kanan atas, lalu masukkan: <b class="text-rose-300">${httpsUrl}</b></p>
-              </div>
-            </div>
-          `;
+        if (location.protocol === 'http:') {
+          const httpsUrl = "https://laptop-f9mtud9o.tailc4e1ca.ts.net" + location.pathname + location.search;
+          window.location.replace(httpsUrl);
+          return;
         }
-        showToast("Beralih ke HTTPS agar mic langsung aktif", true);
+        if (statusEl) statusEl.innerHTML = `<span class="text-rose-400 font-semibold">Izin mikrofon belum aktif</span>`;
+        if (mahiruTextSpan) mahiruTextSpan.textContent = `"Pastikan izin mikrofon sudah diizinkan di perangkatmu sayang ya~ 💕"`;
+        showToast("Izinkan akses mikrofon untuk mengobrol", true);
         return;
       }
 
@@ -3292,7 +3136,7 @@
       } catch (err) {
         console.error("Mic access denied:", err);
         if (statusEl) statusEl.innerHTML = `<span class="text-rose-400 font-semibold">❌ Izin Mikrofon Ditolak</span>`;
-        if (mahiruTextSpan) mahiruTextSpan.textContent = `"Mahiru tidak bisa mendengar suaramu karena izin mic belum diberikan di browser/aplikasi..."`;
+        if (mahiruTextSpan) mahiruTextSpan.textContent = `"Mahiru tidak bisa mendengar suaramu karena izin mic belum diizinkan sayang..."`;
         showToast("Izin mikrofon ditolak atau tidak tersedia!", true);
         setTimeout(() => { if (!voiceCallActive) endVoiceCall(); }, 4000);
         return;
@@ -3303,12 +3147,6 @@
       voiceCallStartTime = Date.now();
       updateVoiceCallTimer();
       voiceCallTimerInterval = setInterval(updateVoiceCallTimer, 1000);
-
-      // Mulai Web Speech Recognition jika tersedia
-      voiceCallRecognition = initSpeechRecognition();
-      if (voiceCallRecognition) {
-        try { voiceCallRecognition.start(); } catch (e) { console.warn("Recognition start err:", e); }
-      }
 
       // Setup Web Audio API for VAD (Voice Activity Detection) & Visualizer
       try {
@@ -3353,21 +3191,21 @@
         }
         const average = sum / bufferLength;
 
-        // Kalibrasi kebisingan ruangan adaptif (noise floor) selama hening
+        // Kalibrasi kebisingan ruangan adaptif selama hening
         if (!isRecordingUtterance && (!voiceCallCurrentAudio || voiceCallCurrentAudio.paused)) {
-          if (noiseSamples.length < 30) {
+          if (noiseSamples.length < 25) {
             noiseSamples.push(average);
             const avgNoise = noiseSamples.reduce((a, b) => a + b, 0) / noiseSamples.length;
-            voiceCallBaselineNoise = Math.max(10, Math.min(avgNoise, 40));
+            voiceCallBaselineNoise = Math.max(8, Math.min(avgNoise, 35));
           }
         }
 
-        const dynamicThreshold = Math.max(20, voiceCallBaselineNoise + 14);
+        const dynamicThreshold = Math.max(16, voiceCallBaselineNoise + 10);
 
-        // Barge-in: jika user bicara keras saat Mahiru sedang memutar suara, hentikan suara Mahiru
+        // Barge-in: jika user memotong saat Mahiru sedang memutar suara, matikan audio Mahiru seketika
         if (voiceCallCurrentAudio && !voiceCallCurrentAudio.paused) {
-          if (average > dynamicThreshold + 18) {
-            console.log("[Voice Call] Barge-in detected via VAD! Stopping audio.");
+          if (average > dynamicThreshold + 14) {
+            console.log("[Voice Call] Barge-in! Stopping Mahiru's speech.");
             voiceCallCurrentAudio.pause();
             voiceCallCurrentAudio = null;
             voiceCallIsProcessing = false;
@@ -3376,40 +3214,36 @@
           }
         }
 
-        // Jika Web Speech API aktif dan berfungsi, serahkan deteksi teks ke speech recognition
-        // Gunakan VAD recorder hanya jika Web Speech tidak aktif
-        if (!voiceCallRecognition) {
-          // Deteksi User Mulai Bicara
-          if (average > dynamicThreshold && !isRecordingUtterance && !voiceCallIsMuted && !voiceCallIsProcessing && (!voiceCallCurrentAudio || voiceCallCurrentAudio.paused)) {
-            isRecordingUtterance = true;
-            startRecordingChunk();
+        // Deteksi User Mulai Bicara
+        if (average > dynamicThreshold && !isRecordingUtterance && !voiceCallIsMuted && !voiceCallIsProcessing && (!voiceCallCurrentAudio || voiceCallCurrentAudio.paused)) {
+          isRecordingUtterance = true;
+          startRecordingChunk();
 
-            // Safety watchdog: maksimal 7 detik bicara, paksa potong dan kirim agar tidak nyangkut selamanya
-            if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
-            voiceCallMaxUtteranceTimer = setTimeout(() => {
-              if (isRecordingUtterance) {
-                console.log("[Voice Call] Max utterance duration (7s) reached. Sending.");
-                isRecordingUtterance = false;
-                stopAndSendRecordingChunk();
-              }
-            }, 7000);
-          }
-
-          // Deteksi Jeda / Selesai Bicara (Silence > 800ms)
-          if (isRecordingUtterance) {
-            if (average > dynamicThreshold) {
-              if (voiceCallSilenceTimer) {
-                clearTimeout(voiceCallSilenceTimer);
-                voiceCallSilenceTimer = null;
-              }
-            } else if (!voiceCallSilenceTimer) {
-              voiceCallSilenceTimer = setTimeout(() => {
-                isRecordingUtterance = false;
-                if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
-                stopAndSendRecordingChunk();
-                voiceCallSilenceTimer = null;
-              }, 800);
+          // Safety watchdog: maksimal 5.5 detik bicara, paksa potong dan kirim
+          if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
+          voiceCallMaxUtteranceTimer = setTimeout(() => {
+            if (isRecordingUtterance) {
+              console.log("[Voice Call] Watchdog limit 5.5s reached. Auto-send.");
+              isRecordingUtterance = false;
+              stopAndSendRecordingChunk();
             }
+          }, 5500);
+        }
+
+        // Deteksi Selesai Bicara (Hening 650ms)
+        if (isRecordingUtterance) {
+          if (average > dynamicThreshold) {
+            if (voiceCallSilenceTimer) {
+              clearTimeout(voiceCallSilenceTimer);
+              voiceCallSilenceTimer = null;
+            }
+          } else if (!voiceCallSilenceTimer) {
+            voiceCallSilenceTimer = setTimeout(() => {
+              isRecordingUtterance = false;
+              if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
+              stopAndSendRecordingChunk();
+              voiceCallSilenceTimer = null;
+            }, 650);
           }
         }
 
@@ -3449,17 +3283,24 @@
         voiceCallAudioChunks = [];
         await processVoiceCallUtterance(audioBlob);
       };
-      voiceCallMediaRecorder.stop();
+      try {
+        voiceCallMediaRecorder.stop();
+      } catch (e) {
+        console.warn("Stop MediaRecorder error:", e);
+      }
     }
 
     async function processVoiceCallUtterance(blob) {
-      if (voiceCallIsProcessing) return;
+      if (!voiceCallActive || !blob || blob.size < 600 || voiceCallIsProcessing) {
+        voiceCallIsProcessing = false;
+        return;
+      }
       voiceCallIsProcessing = true;
 
       const statusEl = document.getElementById("voiceCallStatus");
       const mahiruTextSpan = document.getElementById("voiceCallMahiruTextSpan");
       if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-spin"></span><span>Mahiru sedang berpikir... 💭</span>`;
-      if (mahiruTextSpan) mahiruTextSpan.textContent = `Mahiru sedang memikirkan jawaban untukmu sayang...`;
+      if (mahiruTextSpan) mahiruTextSpan.textContent = `Mahiru sedang memikirkan jawaban manis untukmu, sayang...`;
       
       const formData = new FormData();
       formData.append("audio", blob, "voice_call.webm");
@@ -3558,6 +3399,29 @@
     }
 
     function toggleVoiceCallMute() {
+      // 1. Jika user sedang berbicara/merekam suara dan tap tombol mic:
+      // Langsung potong rekaman dan kirim detik itu juga (Push to Send/Think)!
+      if (voiceCallMediaRecorder && voiceCallMediaRecorder.state === "recording") {
+        console.log("[Voice Call] User tap mic to finish and send!");
+        if (voiceCallSilenceTimer) clearTimeout(voiceCallSilenceTimer);
+        voiceCallSilenceTimer = null;
+        stopAndSendRecordingChunk();
+        showToast("Mengirim suaramu ke Mahiru... 🚀");
+        return;
+      }
+
+      // 2. Jika Mahiru sedang berbicara dan user tap tombol mic:
+      // Barge-in (hentikan suara Mahiru seketika)!
+      if (voiceCallCurrentAudio && !voiceCallCurrentAudio.paused) {
+        voiceCallCurrentAudio.pause();
+        voiceCallCurrentAudio = null;
+        voiceCallIsProcessing = false;
+        const statusEl = document.getElementById("voiceCallStatus");
+        if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+        return;
+      }
+
+      // 3. Toggle mute mikrofon biasa
       voiceCallIsMuted = !voiceCallIsMuted;
       if (voiceCallMediaStream) {
         voiceCallMediaStream.getAudioTracks().forEach(t => t.enabled = !voiceCallIsMuted);
@@ -3586,18 +3450,8 @@
 
       if (voiceCallTimerInterval) clearInterval(voiceCallTimerInterval);
       if (voiceCallSilenceTimer) clearTimeout(voiceCallSilenceTimer);
-      if (voiceCallSpeechTimer) clearTimeout(voiceCallSpeechTimer);
       if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
       if (voiceCallAnimFrame) cancelAnimationFrame(voiceCallAnimFrame);
-
-      if (voiceCallRecognition) {
-        try {
-          voiceCallRecognition.onend = null;
-          voiceCallRecognition.onerror = null;
-          voiceCallRecognition.stop();
-        } catch (e) {}
-        voiceCallRecognition = null;
-      }
 
       if (voiceCallMediaStream) {
         voiceCallMediaStream.getTracks().forEach(t => t.stop());
