@@ -50,7 +50,7 @@ class MainActivity : AppCompatActivity() {
 
     private val PREFS_NAME = "TaskFlowPrefs"
     private val KEY_SERVER_URL = "server_url"
-    private val DEFAULT_SERVER_URL = "http://100.89.31.33:8000"
+    private val DEFAULT_SERVER_URL = "https://laptop-f9mtud9o.tailc4e1ca.ts.net"
 
     private var currentServerUrl: String = ""
 
@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
         // Load saved server URL from SharedPreferences
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val saved = prefs.getString(KEY_SERVER_URL, null)
-        if (saved == null || saved.contains("127.0.0.1") || saved.contains("localhost")) {
+        if (saved == null || saved.contains("127.0.0.1") || saved.contains("localhost") || saved == "http://100.89.31.33:8000") {
             currentServerUrl = DEFAULT_SERVER_URL
             prefs.edit().putString(KEY_SERVER_URL, DEFAULT_SERVER_URL).apply()
         } else {
@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
         settings.useWideViewPort = true
         settings.cacheMode = WebSettings.LOAD_DEFAULT
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        settings.mediaPlaybackRequiresUserGesture = false
 
         webView.addJavascriptInterface(WebAppInterface(), "Android")
 
@@ -200,23 +201,39 @@ class MainActivity : AppCompatActivity() {
 
                     val cleanDate = if (dueDateStr.length >= 16) dueDateStr.substring(0, 16) else ""
                     val parsedDate = try { sdf.parse(cleanDate) } catch (e: Exception) { null }
-                    if (parsedDate != null && parsedDate.time > now) {
-                        val intent = Intent(this@MainActivity, ReminderReceiver::class.java).apply {
-                            action = "com.ferdinand.taskflow.REMINDER_ALARM"
-                            putExtra("task_id", id)
-                            putExtra("task_title", title)
-                            putExtra("task_keperluan", keperluan)
-                        }
-                        val pending = PendingIntent.getBroadcast(
-                            this@MainActivity,
-                            id,
-                            intent,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    if (parsedDate != null) {
+                        val dueTime = parsedDate.time
+                        
+                        // Daftarkan alarm bertahap: H-24, H-3, H-1, dan Tepat Deadline
+                        val alarmOffsets = listOf(
+                            Pair(0L, "🚨 DEADLINE SEKARANG!"),
+                            Pair(3600 * 1000L, "⚠️ 1 Jam lagi deadline!"),
+                            Pair(3 * 3600 * 1000L, "⏰ 3 Jam lagi deadline!"),
+                            Pair(24 * 3600 * 1000L, "📅 Besok deadline!")
                         )
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, parsedDate.time, pending)
-                        } else {
-                            alarmManager.setExact(AlarmManager.RTC_WAKEUP, parsedDate.time, pending)
+                        
+                        for ((offset, alertPrefix) in alarmOffsets) {
+                            val triggerTime = dueTime - offset
+                            if (triggerTime > now) {
+                                val reqCode = (id * 100) + (offset / (3600 * 1000L)).toInt()
+                                val intent = Intent(this@MainActivity, ReminderReceiver::class.java).apply {
+                                    action = "com.ferdinand.taskflow.REMINDER_ALARM"
+                                    putExtra("task_id", id)
+                                    putExtra("task_title", "$alertPrefix $title")
+                                    putExtra("task_keperluan", keperluan)
+                                }
+                                val pending = PendingIntent.getBroadcast(
+                                    this@MainActivity,
+                                    reqCode,
+                                    intent,
+                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                                )
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pending)
+                                } else {
+                                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pending)
+                                }
+                            }
                         }
                     }
                 }
@@ -271,13 +288,13 @@ class MainActivity : AppCompatActivity() {
         val input = EditText(this).apply {
             setText(currentServerUrl)
             setSelection(text.length)
-            hint = "http://100.89.31.33:8000"
+            hint = "https://laptop-f9mtud9o.tailc4e1ca.ts.net"
             setPadding(48, 32, 48, 32)
         }
 
         AlertDialog.Builder(this)
             .setTitle("Ubah Alamat Server")
-            .setMessage("Default Laptop (Tailscale): http://100.89.31.33:8000\nWi-Fi Lokal: http://192.168.0.106:8000\nAtau Lokal HP: http://127.0.0.1:8000")
+            .setMessage("Rekomendasi (HTTPS & Mic Aktif Otomatis):\nhttps://laptop-f9mtud9o.tailc4e1ca.ts.net\n\nAtau Tailscale IP Langsung:\nhttp://100.89.31.33:8000\nWi-Fi Lokal: http://192.168.0.106:8000")
             .setView(input)
             .setPositiveButton("Simpan & Hubungkan") { _, _ ->
                 var newUrl = input.text.toString().trim()

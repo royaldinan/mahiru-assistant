@@ -3090,6 +3090,8 @@
     let voiceCallTimerInterval = null;
     let voiceCallStartTime = null;
     let voiceCallIsMuted = false;
+    let voiceCallIsSpeaking = false;
+    let voiceCallAudioSourceNode = null;
     let voiceCallCurrentAudio = null;
     let voiceCallAnimFrame = null;
     let voiceCallIsProcessing = false;
@@ -3125,6 +3127,17 @@
         return;
       }
 
+      // Prime AudioContext pada sentuhan awal user (Gesture Unlock)
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!voiceCallAudioContext) voiceCallAudioContext = new AudioCtx();
+        if (voiceCallAudioContext.state === "suspended") {
+          await voiceCallAudioContext.resume();
+        }
+      } catch (e) {
+        console.warn("AudioContext prime error:", e);
+      }
+
       try {
         voiceCallMediaStream = await navigator.mediaDevices.getUserMedia({ 
           audio: {
@@ -3143,6 +3156,7 @@
       }
 
       voiceCallActive = true;
+      voiceCallIsSpeaking = false;
       voiceCallIsProcessing = false;
       voiceCallStartTime = Date.now();
       updateVoiceCallTimer();
@@ -3150,8 +3164,11 @@
 
       // Setup Web Audio API for VAD (Voice Activity Detection) & Visualizer
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        voiceCallAudioContext = new AudioCtx();
+        if (!voiceCallAudioContext) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          voiceCallAudioContext = new AudioCtx();
+        }
+        if (voiceCallAudioContext.state === "suspended") await voiceCallAudioContext.resume();
         const source = voiceCallAudioContext.createMediaStreamSource(voiceCallMediaStream);
         voiceCallAnalyser = voiceCallAudioContext.createAnalyser();
         voiceCallAnalyser.fftSize = 256;
@@ -3184,6 +3201,15 @@
 
       const checkAudioLevel = () => {
         if (!voiceCallActive) return;
+
+        // PENTING: Saat Mahiru sedang berbicara lewat speaker HP,
+        // JANGAN biarkan mic mendengarkan atau memotong suara Mahiru sendiri!
+        // Speaker HP tidak akan pernah mematikan playback suara Mahiru lagi.
+        if (voiceCallIsSpeaking) {
+          requestAnimationFrame(checkAudioLevel);
+          return;
+        }
+
         voiceCallAnalyser.getByteFrequencyData(dataArray);
         let sum = 0;
         for (let i = 0; i < bufferLength; i++) {
@@ -3192,7 +3218,7 @@
         const average = sum / bufferLength;
 
         // Kalibrasi kebisingan ruangan adaptif selama hening
-        if (!isRecordingUtterance && (!voiceCallCurrentAudio || voiceCallCurrentAudio.paused)) {
+        if (!isRecordingUtterance && !voiceCallIsProcessing) {
           if (noiseSamples.length < 25) {
             noiseSamples.push(average);
             const avgNoise = noiseSamples.reduce((a, b) => a + b, 0) / noiseSamples.length;
@@ -3202,20 +3228,8 @@
 
         const dynamicThreshold = Math.max(16, voiceCallBaselineNoise + 10);
 
-        // Barge-in: jika user memotong saat Mahiru sedang memutar suara, matikan audio Mahiru seketika
-        if (voiceCallCurrentAudio && !voiceCallCurrentAudio.paused) {
-          if (average > dynamicThreshold + 14) {
-            console.log("[Voice Call] Barge-in! Stopping Mahiru's speech.");
-            voiceCallCurrentAudio.pause();
-            voiceCallCurrentAudio = null;
-            voiceCallIsProcessing = false;
-            const statusEl = document.getElementById("voiceCallStatus");
-            if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
-          }
-        }
-
         // Deteksi User Mulai Bicara
-        if (average > dynamicThreshold && !isRecordingUtterance && !voiceCallIsMuted && !voiceCallIsProcessing && (!voiceCallCurrentAudio || voiceCallCurrentAudio.paused)) {
+        if (average > dynamicThreshold && !isRecordingUtterance && !voiceCallIsMuted && !voiceCallIsProcessing) {
           isRecordingUtterance = true;
           startRecordingChunk();
 
@@ -3322,30 +3336,7 @@
           if (mahiruTextSpan) mahiruTextSpan.textContent = `"${data.reply || ''}"`;
 
           if (data.audio_url) {
-            if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-pink-400 animate-pulse"></span><span>Mahiru sedang berbicara... 🌸</span>`;
-            if (voiceCallCurrentAudio) {
-              voiceCallCurrentAudio.pause();
-              voiceCallCurrentAudio = null;
-            }
-            voiceCallCurrentAudio = new Audio(data.audio_url);
-            voiceCallCurrentAudio.onended = () => {
-              voiceCallCurrentAudio = null;
-              voiceCallIsProcessing = false;
-              if (statusEl && voiceCallActive) {
-                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
-              }
-            };
-            voiceCallCurrentAudio.onerror = () => {
-              voiceCallCurrentAudio = null;
-              voiceCallIsProcessing = false;
-              if (statusEl && voiceCallActive) {
-                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
-              }
-            };
-            voiceCallCurrentAudio.play().catch(e => {
-              console.warn("Audio play blocked:", e);
-              voiceCallIsProcessing = false;
-            });
+            await playMahiruVoice(data.audio_url);
           } else {
             voiceCallIsProcessing = false;
             if (statusEl && voiceCallActive) {
@@ -3364,6 +3355,68 @@
         if (statusEl && voiceCallActive) {
           statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
         }
+      }
+    }
+
+    async function playMahiruVoice(audioUrl) {
+      voiceCallIsSpeaking = true;
+      voiceCallIsProcessing = false;
+
+      const statusEl = document.getElementById("voiceCallStatus");
+      if (statusEl) {
+        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-pink-400 animate-pulse"></span><span>Mahiru sedang berbicara... 🌸</span>`;
+      }
+
+      const onFinished = () => {
+        voiceCallIsSpeaking = false;
+        voiceCallAudioSourceNode = null;
+        if (voiceCallCurrentAudio) {
+          voiceCallCurrentAudio.pause();
+          voiceCallCurrentAudio = null;
+        }
+        if (statusEl && voiceCallActive) {
+          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+        }
+      };
+
+      // 1. Metode Utama: Web Audio API (Kebal Blokir Autoplay di Android WebView & Chrome Mobile)
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!voiceCallAudioContext) voiceCallAudioContext = new AudioCtx();
+        if (voiceCallAudioContext.state === "suspended") await voiceCallAudioContext.resume();
+
+        const resp = await fetch(audioUrl);
+        const arrayBuf = await resp.arrayBuffer();
+        const decodedBuffer = await voiceCallAudioContext.decodeAudioData(arrayBuf);
+
+        if (voiceCallAudioSourceNode) {
+          try { voiceCallAudioSourceNode.stop(); } catch(e){}
+        }
+        const source = voiceCallAudioContext.createBufferSource();
+        source.buffer = decodedBuffer;
+        source.connect(voiceCallAudioContext.destination);
+        source.onended = onFinished;
+        voiceCallAudioSourceNode = source;
+        source.start(0);
+        console.log("[Voice Call] Web Audio API playing Mahiru voice successfully!");
+        return;
+      } catch (err) {
+        console.warn("[Voice Call] Web Audio API failed, fallback ke HTML Audio:", err);
+      }
+
+      // 2. Metode Cadangan: HTML Audio Element
+      try {
+        if (voiceCallCurrentAudio) {
+          voiceCallCurrentAudio.pause();
+          voiceCallCurrentAudio = null;
+        }
+        voiceCallCurrentAudio = new Audio(audioUrl);
+        voiceCallCurrentAudio.onended = onFinished;
+        voiceCallCurrentAudio.onerror = onFinished;
+        await voiceCallCurrentAudio.play();
+      } catch (err) {
+        console.error("[Voice Call] HTML Audio play error:", err);
+        onFinished();
       }
     }
 
@@ -3412,12 +3465,22 @@
 
       // 2. Jika Mahiru sedang berbicara dan user tap tombol mic:
       // Barge-in (hentikan suara Mahiru seketika)!
-      if (voiceCallCurrentAudio && !voiceCallCurrentAudio.paused) {
-        voiceCallCurrentAudio.pause();
-        voiceCallCurrentAudio = null;
+      if (voiceCallIsSpeaking) {
+        if (voiceCallAudioSourceNode) {
+          try { voiceCallAudioSourceNode.stop(); } catch(e){}
+          voiceCallAudioSourceNode = null;
+        }
+        if (voiceCallCurrentAudio) {
+          voiceCallCurrentAudio.pause();
+          voiceCallCurrentAudio = null;
+        }
+        voiceCallIsSpeaking = false;
         voiceCallIsProcessing = false;
         const statusEl = document.getElementById("voiceCallStatus");
-        if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+        if (statusEl && voiceCallActive) {
+          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+        }
+        showToast("Suara Mahiru dihentikan 🤫");
         return;
       }
 
@@ -3445,6 +3508,7 @@
     function endVoiceCall() {
       voiceCallActive = false;
       voiceCallIsProcessing = false;
+      voiceCallIsSpeaking = false;
       const modal = document.getElementById("voiceCallModal");
       if (modal) modal.classList.add("hidden");
 
@@ -3453,13 +3517,17 @@
       if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
       if (voiceCallAnimFrame) cancelAnimationFrame(voiceCallAnimFrame);
 
-      if (voiceCallMediaStream) {
-        voiceCallMediaStream.getTracks().forEach(t => t.stop());
-        voiceCallMediaStream = null;
+      if (voiceCallAudioSourceNode) {
+        try { voiceCallAudioSourceNode.stop(); } catch(e){}
+        voiceCallAudioSourceNode = null;
       }
       if (voiceCallCurrentAudio) {
         voiceCallCurrentAudio.pause();
         voiceCallCurrentAudio = null;
+      }
+      if (voiceCallMediaStream) {
+        voiceCallMediaStream.getTracks().forEach(t => t.stop());
+        voiceCallMediaStream = null;
       }
       if (voiceCallAudioContext) {
         try { voiceCallAudioContext.close(); } catch (e) {}
