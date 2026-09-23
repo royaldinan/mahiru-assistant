@@ -39,6 +39,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(BASE_DIR)
 DB_PATH = os.path.join(APP_DIR, "todo_app.db")
 FRONTEND_DIR = os.path.join(APP_DIR, "frontend")
+STATIC_DIR = FRONTEND_DIR
 AUDIO_DIR = os.path.join(FRONTEND_DIR, "audio")
 os.makedirs(AUDIO_DIR, exist_ok=True)
 
@@ -131,6 +132,18 @@ def init_db():
     )
     """)
 
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS contacts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL UNIQUE,
+        jid TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    """)
+
     default_settings = {
         "discord_webhook_url": "",
         "wa_phone": "081286799319",
@@ -142,6 +155,37 @@ def init_db():
     }
     for k, v in default_settings.items():
         cursor.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
+
+    # Auto-sync WhatsApp_Contacts.json jika ada
+    contacts_json_path = os.path.expanduser(r"~\Downloads\WhatsApp_Contacts.json")
+    if os.path.exists(contacts_json_path):
+        try:
+            with open(contacts_json_path, "r", encoding="utf-8") as f:
+                cdata = json.load(f)
+            now_iso = datetime.now().isoformat()
+            for item in cdata:
+                saved = (item.get("Saved Name") or "").strip()
+                public = (item.get("Public Name") or "").strip()
+                name = saved or public
+                formatted = item.get("Formatted Phone") or ""
+                phone_raw = item.get("Phone Number") or ""
+                phone_clean = re.sub(r"[^0-9]", "", formatted or phone_raw)
+                if phone_clean.startswith("08"):
+                    phone_clean = "628" + phone_clean[2:]
+                elif phone_clean.startswith("8"):
+                    phone_clean = "628" + phone_clean[1:]
+                if name and phone_clean and len(phone_clean) >= 9:
+                    jid = f"{phone_clean}@s.whatsapp.net"
+                    cursor.execute("""
+                        INSERT INTO contacts (name, phone, jid, notes, created_at, updated_at)
+                        VALUES (?, ?, ?, 'Imported from WhatsApp_Contacts.json', ?, ?)
+                        ON CONFLICT(phone) DO UPDATE SET
+                            name = excluded.name,
+                            jid = excluded.jid,
+                            updated_at = excluded.updated_at
+                    """, (name, phone_clean, jid, now_iso, now_iso))
+        except Exception as e:
+            print("[Init DB] Error syncing WhatsApp_Contacts.json:", e)
 
     conn.commit()
     conn.close()
@@ -970,6 +1014,15 @@ def interact_with_mahiru(action: str = "cheer"):
         "heart_animation": True
     }
 
+@app.get("/download/apk")
+@app.get("/api/download/apk")
+@app.get("/Mahiru_Assistant_v1.3.apk")
+def download_apk():
+    apk_path = os.path.join(FRONTEND_DIR, "Mahiru_Assistant_v1.3.apk")
+    if os.path.exists(apk_path):
+        return FileResponse(apk_path, media_type="application/vnd.android.package-archive", filename="Mahiru_Assistant_v1.3.apk")
+    raise HTTPException(status_code=404, detail="File APK belum tersedia.")
+
 # =========================================================================
 # CONTACTS DATABASE ENDPOINTS (BUKU TELEPON MAHIRU)
 # =========================================================================
@@ -1037,33 +1090,86 @@ def add_contact_manual(payload: dict):
     conn.close()
     return {"status": True, "message": f"Kontak {name} ({phone}) berhasil disimpan!"}
 
-def resolve_contact_number(target_name_or_num: str) -> Optional[tuple[str, str]]:
-    """Mencocokkan nama kontak atau nomor HP ke database kontak Mahiru."""
-    target = target_name_or_num.strip().lower()
-    # Jika sudah berupa nomor HP
-    clean_num = re.sub(r"[^0-9]", "", target)
-    if len(clean_num) >= 9 and (target.startswith("08") or target.startswith("62") or target.startswith("+62")):
+def resolve_contact_number(target_name_or_num: str):
+    """Mencocokkan nama kontak atau nomor HP ke database kontak Mahiru secara cerdas, toleran panggilan (kak, bang, dll), dan mendeteksi ambiguitas."""
+    if not target_name_or_num:
+        return None
+    target = target_name_or_num.strip()
+    target_clean = re.sub(r'^(?:(?:ke|sama|pada|untuk)\s+)*(?:(?:si|kak|bang|mas|mbak|om|tante|pak|bu|bro|teman|adek|dek)\s+)*', '', target, flags=re.I).strip().rstrip('.,!?')
+    target_lower = target_clean.lower()
+    
+    # Common alias map
+    ALIAS_MAP = {
+        'mathew': 'mathew',
+        'matthew': 'mathew',
+        'basayev': 'basayev',
+        'pretty': 'pretty',
+        'ferdi': 'ferdinand',
+    }
+    target_lookup = ALIAS_MAP.get(target_lower, target_lower)
+    
+    # 1. Jika sudah berupa nomor HP
+    clean_num = re.sub(r"[^0-9]", "", target_clean)
+    if len(clean_num) >= 9 and (target_clean.startswith("08") or target_clean.startswith("62") or target_clean.startswith("+62")):
         if clean_num.startswith("08"):
             clean_num = "628" + clean_num[2:]
         return (clean_num, target_name_or_num)
     
-    # Cari di database SQLite
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT name, phone FROM contacts")
+    c.execute("SELECT name, phone, jid, notes FROM contacts")
     rows = c.fetchall()
     conn.close()
     
-    # 1. Exact match (case-insensitive)
+    # Filter baris yang valid (bukan LID, phone minimal 9 digit)
+    valid_rows = []
+    seen_phones = set()
     for r in rows:
-        if r["name"].strip().lower() == target:
-            return (r["phone"], r["name"])
+        ph = re.sub(r"[^0-9]", "", str(r["phone"]))
+        jid = str(r["jid"] or "").strip()
+        if "@lid" in jid or len(ph) < 9:
+            continue
+        if ph.startswith("08"):
+            ph = "628" + ph[2:]
+        elif ph.startswith("8"):
+            ph = "628" + ph[1:]
+        if ph in seen_phones:
+            continue
+        seen_phones.add(ph)
+        valid_rows.append({"name": r["name"].strip(), "phone": ph, "notes": r["notes"]})
     
-    # 2. Substring / Part of Name match
-    for r in rows:
-        r_name = r["name"].strip().lower()
-        if target in r_name or r_name in target:
-            return (r["phone"], r["name"])
+    # 2. Exact Match (case-insensitive)
+    exact_matches = [r for r in valid_rows if r["name"].lower() == target_lower or r["name"].lower() == target_lookup]
+    if len(exact_matches) == 1:
+        return (exact_matches[0]["phone"], exact_matches[0]["name"])
+    elif len(exact_matches) > 1:
+        return ("AMBIGUOUS", exact_matches)
+        
+    # 3. Token / Word Match (seluruh kata pencarian ada di dalam nama kontak)
+    # Contoh: 'pretty' ada di 'Pretty Debora T', 'mathew' ada di 'Mathew'
+    token_matches = []
+    target_tokens = set(re.findall(r"\w+", target_lookup))
+    for r in valid_rows:
+        r_tokens = set(re.findall(r"\w+", r["name"].lower()))
+        if target_tokens.issubset(r_tokens):
+            token_matches.append(r)
+            
+    if len(token_matches) == 1:
+        return (token_matches[0]["phone"], token_matches[0]["name"])
+    elif len(token_matches) > 1:
+        if len(set(m["phone"] for m in token_matches)) == 1:
+            return (token_matches[0]["phone"], token_matches[0]["name"])
+        return ("AMBIGUOUS", token_matches)
+        
+    # 4. Substring Match (jika target >= 3 karakter)
+    if len(target_lower) >= 3:
+        sub_matches = [r for r in valid_rows if target_lower in r["name"].lower() or target_lookup in r["name"].lower()]
+        if len(sub_matches) == 1:
+            return (sub_matches[0]["phone"], sub_matches[0]["name"])
+        elif len(sub_matches) > 1:
+            if len(set(m["phone"] for m in sub_matches)) == 1:
+                return (sub_matches[0]["phone"], sub_matches[0]["name"])
+            return ("AMBIGUOUS", sub_matches)
             
     return None
 
@@ -1138,6 +1244,66 @@ def get_antigravity_config():
         }
 
     return {"api_key": api_key, "base_url": base_url, "model": model}
+
+# =========================================================================
+# FASTER-WHISPER LOCAL STT ENGINE (Sub-Second Offline Transcription)
+# =========================================================================
+WHISPER_MODEL_PATH = r"C:\Users\User\.cache\huggingface\hub\models--Systran--faster-whisper-tiny\snapshots\d90ca5fe260221311c53c58e660288d3deb8d356"
+_whisper_model = None
+
+def get_whisper_model():
+    global _whisper_model
+    if _whisper_model is None and os.path.exists(WHISPER_MODEL_PATH):
+        try:
+            from faster_whisper import WhisperModel
+            _whisper_model = WhisperModel(WHISPER_MODEL_PATH, device="cpu", compute_type="int8")
+            print("[Whisper STT] Model faster-whisper tiny siap digunakan!")
+        except Exception as e:
+            print("[Whisper Init Error]:", e)
+    return _whisper_model
+
+def transcribe_audio_file(audio_path: str) -> str:
+    model = get_whisper_model()
+    if not model or not os.path.exists(audio_path):
+        return ""
+    try:
+        segments, _ = model.transcribe(audio_path, language="id", beam_size=1)
+        text = " ".join([s.text.strip() for s in segments]).strip()
+        hallucinations = ["terima kasih", "subtitle by", "amara.org", "discord", "transcribed by", "watching", "you", "thanks for watching"]
+        if text.lower() in hallucinations or len(text) < 2:
+            return ""
+        return text
+    except Exception as e:
+        print("[Whisper Transcribe Error]:", e)
+        return ""
+
+def transcribe_audio_bytes(audio_bytes: bytes) -> str:
+    if not audio_bytes:
+        return ""
+    temp_dir = tempfile.gettempdir()
+    now_ts = int(time.time() * 1000)
+    raw_temp = os.path.join(temp_dir, f"raw_audio_{now_ts}.bin")
+    temp_wav = os.path.join(temp_dir, f"stt_{now_ts}.wav")
+    try:
+        with open(raw_temp, "wb") as f:
+            f.write(audio_bytes)
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", raw_temp, "-ar", "16000", "-ac", "1", temp_wav],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=8
+        )
+        if os.path.exists(raw_temp):
+            try: os.remove(raw_temp)
+            except Exception: pass
+        if os.path.exists(temp_wav):
+            text = transcribe_audio_file(temp_wav)
+            try: os.remove(temp_wav)
+            except Exception: pass
+            return text
+    except Exception as e:
+        print("[Transcribe Bytes Error]:", e)
+    return ""
 
 LAPTOP_BASE_URLS = [
     "http://127.0.0.1:8002",
@@ -1313,6 +1479,7 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
         "  * 'task_theme': 'Kuliah' | 'Pribadi' | 'Kerja'.\n"
         "- 'list_tasks': jika pasanganmu bertanya daftar tugas aktifnya ('ada tugas apa aja ya?', 'tugas aku apa aja sayang?', 'lihat to do list', dll).\n"
         "- 'send_wa': jika pasanganmu menyuruh mengirim pesan/chat WhatsApp ke kontak/teman (contoh: 'kirim pesan ke 0812345678: bro besok jadi gak?', 'chat si 0857123456 bilang jangan lupa ya', dll). Ekstrak nomor tujuan ke 'target_phone' dan isi pesan ke 'target_message'.\n"
+        "- 'delegate_hermes': jika pasanganmu menyuruh Hermes mengerjakan tugas koding, debugging, perbaikan sistem/aplikasi, analisis mendalam, atau tugas teknis berat di laptop (contoh: 'suruh hermes benerin', 'minta hermes cek kode', 'kerjain lewat hermes'). Ekstrak perintah tugas teknis ke 'action_param'.\n"
         "- 'none': jika pasanganmu hanya curhat, mengeluh capek, bercerita, menyapa, atau mengobrol santai.\n\n"
         "GAYA BICARA & BAHASA (KONSEP ANIME VOICE + SUBTITLE INDONESIA):\n"
         "1. 'reply': Wajib dalam bahasa Indonesia yang manis, hangat, dan perhatian. Berfungsi sebagai subtitle / teks bacaan lengkap di WhatsApp dan aplikasi agar mudah dipahami.\n"
@@ -1320,7 +1487,7 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
         "TENTUKAN 'mood': 'caring' | 'cheerful' | 'shy' | 'pout' | 'playful' | 'shock'\n\n"
         "FORMAT OUTPUT WAJIB HANYA BERUPA JSON MURNI:\n"
         "{\n"
-        "  \"action\": \"none\" | \"open_browser\" | \"play_youtube\" | \"play_spotify\" | \"open_app\" | \"close_tab\" | \"next_tab\" | \"prev_tab\" | \"alt_tab\" | \"fullscreen\" | \"exit_fullscreen\" | \"next_slide\" | \"prev_slide\" | \"start_ppt\" | \"switch_window\" | \"switch_window_fullscreen\" | \"close_app\" | \"screenshot\" | \"volume_up\" | \"volume_down\" | \"mute\" | \"play_pause\" | \"next_track\" | \"prev_track\" | \"show_desktop\" | \"close_window\" | \"sleep\" | \"lock\" | \"unlock\" | \"shutdown\" | \"cancel_shutdown\" | \"restart\" | \"cmd\" | \"status\" | \"add_task\" | \"list_tasks\" | \"send_wa\",\n"
+        "  \"action\": \"none\" | \"open_browser\" | \"play_youtube\" | \"play_spotify\" | \"open_app\" | \"close_tab\" | \"next_tab\" | \"prev_tab\" | \"alt_tab\" | \"fullscreen\" | \"exit_fullscreen\" | \"next_slide\" | \"prev_slide\" | \"start_ppt\" | \"switch_window\" | \"switch_window_fullscreen\" | \"close_app\" | \"screenshot\" | \"volume_up\" | \"volume_down\" | \"mute\" | \"play_pause\" | \"next_track\" | \"prev_track\" | \"show_desktop\" | \"close_window\" | \"sleep\" | \"lock\" | \"unlock\" | \"shutdown\" | \"cancel_shutdown\" | \"restart\" | \"cmd\" | \"status\" | \"add_task\" | \"list_tasks\" | \"send_wa\" | \"delegate_hermes\",\n"
         "  \"action_param\": \"url atau judul lagu atau nama aplikasi atau perintah cmd jika ada, jika tidak string kosong\",\n"
         "  \"task_title\": \"judul tugas singkat jika action add_task, jika tidak string kosong\",\n"
         "  \"task_notes\": \"keterangan/rincian tugas jika ada\",\n"
@@ -1335,21 +1502,39 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
         "}"
     )
 
+    if source == "voice_call":
+        system_prompt += (
+            "\n\n[PANDUAN KHUSUS: MODE TELEPON SUARA LANGSUNG]\n"
+            "Kamu dan pasanganmu saat ini sedang terhubung dalam PANGGILAN SUARA REAL-TIME (Voice Call ala ChatGPT).\n"
+            "ATURAN EMAS TELEPON:\n"
+            "1. 'reply': WAJIB SANGAT RINGKAS, PADAT, HANGAT, DAN LANGSUNG MENJAWAB (Maksimal 1 sampai 2 kalimat saja!). Hindari penjelasan panjang atau poin-poin kaku agar telepon tetap santai dan cepat.\n"
+            "2. 'japanese_voice': Wajib 1 kalimat pendek manis bahasa Jepang khas Mahiru Shiina (Manaka Iwami).\n"
+            "3. Jangan pernah mengulang instruksi teknis atau menyebut aplikasi yang tidak dibahas pasanganmu!"
+        )
+
     messages = [{"role": "system", "content": system_prompt}]
     messages.extend(past_messages)
 
     user_content = []
     if audio_bytes:
-        audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
-        user_content.append({
-            "type": "image_url",
-            "image_url": {"url": f"data:audio/mp3;base64,{audio_b64}"}
-        })
-        vn_instruction = "Dengarkan pesan suara (Voice Note) dari pasanganmu ini dengan seksama. Pahami maksud dan isi perkataannya, lalu berikan tanggapan yang manis, tepat, dan solutif."
-        if prompt_text and prompt_text.strip() and prompt_text.lower() != "non-text message":
-            prompt_text = f"{vn_instruction}\nKonteks tambahan: {prompt_text}"
+        transcribed_text = transcribe_audio_bytes(audio_bytes)
+        if transcribed_text:
+            vn_instruction = f"Pasanganmu baru saja mengatakan: \"{transcribed_text}\". Berikan jawaban yang manis, tepat, dan solutif."
+            if prompt_text and prompt_text.strip() and prompt_text.lower() != "non-text message":
+                prompt_text = f"{vn_instruction}\nKonteks tambahan: {prompt_text}"
+            else:
+                prompt_text = vn_instruction
         else:
-            prompt_text = vn_instruction
+            audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
+            user_content.append({
+                "type": "input_audio",
+                "input_audio": {"data": audio_b64, "format": "mp3"}
+            })
+            vn_instruction = "Dengarkan pesan suara (Voice Note) dari pasanganmu ini dengan seksama. Pahami maksud dan isi perkataannya, lalu berikan tanggapan yang manis, tepat, dan solutif."
+            if prompt_text and prompt_text.strip() and prompt_text.lower() != "non-text message":
+                prompt_text = f"{vn_instruction}\nKonteks tambahan: {prompt_text}"
+            else:
+                prompt_text = vn_instruction
 
     if prompt_text:
         user_content.append({"type": "text", "text": prompt_text})
@@ -1643,16 +1828,37 @@ def fast_intent_detection(text: str) -> Optional[dict]:
         }
 
     # 5.0.1. Pembuatan Dokumen Word (.docx) & Essay Otomatis
-    word_create_match = re.search(r"\b(?:bikin(?:kan)?|buat(?:kan)?|tulis(?:kan)?)\s+(?:file\s+|dokumen\s+)?(?:word|docx|essay|makalah|laporan|artikel|rangkuman)(?:\s+(?:tentang|mengenai|topik|judul))?\s+(.+)$", t, re.I)
+    word_create_match = re.search(r"\b(?:bikin(?:kan)?|buat(?:kan)?|tulis(?:kan)?)\s+(?:file\s+)?(?:word|docx|essay|makalah|laporan|artikel|rangkuman|dokumen)(?:\s+(?:tentang|mengenai|topik|judul))?\s+(.+)$", t, re.I)
     if word_create_match:
-        topic = word_create_match.group(1).strip()
+        full_arg = word_create_match.group(1).strip()
+        target_str = ""
+        topic = full_arg
+        send_split = re.search(r"^(.*?)(?:\s+(?:dan|lalu)?\s*kirim\s+(?:ke|buat)\s+([a-zA-Z0-9\s,\+&]+))$", full_arg, re.I)
+        if send_split:
+            topic = send_split.group(1).strip()
+            target_str = send_split.group(2).strip()
+            
         topic = re.sub(r"\b(di\s+word|dalam\s+word|pake\s+word|dong|sayang|ya|tolong|kan)\b", "", topic, flags=re.I).strip()
+        resolved_contacts = []
+        unknown_contacts = []
+        if target_str and target_str.lower() not in ("wa", "saya", "aku", "hp", "ku", "sendiri"):
+            raw_targets = re.split(r"[,&]|\s+dan\s+", target_str)
+            for tgt in raw_targets:
+                tgt_s = tgt.strip()
+                if not tgt_s: continue
+                found = resolve_contact_number(tgt_s)
+                if found:
+                    resolved_contacts.append({"query": tgt_s, "phone": found[0], "name": found[1]})
+                else:
+                    unknown_contacts.append(tgt_s)
+
         return {
             "action": "create_word_document",
             "action_param": topic or "Dokumen Mahiru",
             "task_title": f"Buat Word: {topic[:30]}",
+            "extra_data": {"resolved": resolved_contacts, "unknown": unknown_contacts},
             "mood": "cheerful",
-            "reply": f"Siap sayangku! Mahiru langsung buatkan file Word (.docx) lengkap dan rapi tentang '{topic}' sekarang ya! Nanti langsung Mahiru kirimkan ke sayang~ 📝📄✨",
+            "reply": f"Siap sayangku! Mahiru langsung buatkan file Word (.docx) lengkap dan rapi tentang '{topic}' sekarang ya! Nanti langsung Mahiru kirimkan ke {', '.join([c['name'] for c in resolved_contacts]) if resolved_contacts else 'sayang'}~ 📝📄✨",
             "japanese_voice": "うん！ダーリンのために、今すぐWord文書を作成するね。綺麗に仕上げて送るから待っててね！"
         }
 
@@ -1800,7 +2006,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
         }
 
     # 5.2. Tutup Aplikasi Tertentu (Taskkill Aman)
-    close_app_match = re.search(r"\b(tutup|close|matiin|kill)\s+(?:aplikasi|app\s+)?(chrome|google\s+chrome|edge|spotify|word|excel|powerpoint|ppt|vscode|vs\s+code|code|notepad|kalkulator|calc|discord|browser|android\s+studio|studio|virtualbox|virtual\s+box|vbox|blender|wsl|ubuntu)\b", t)
+    close_app_match = re.search(r"\b(tutup|close|matiin|kill)\s+(?:aplikasi\s+|app\s+)?(chrome|google\s+chrome|edge|spotify|word|excel|powerpoint|ppt|vscode|vs\s+code|code|notepad|kalkulator|calc|discord|browser|android\s+studio|studio|virtualbox|virtual\s+box|vbox|blender|wsl|ubuntu)\b", t)
     if close_app_match:
         app_target = close_app_match.group(2).strip().lower()
         if "chrome" in app_target or "browser" in app_target:
@@ -1847,9 +2053,14 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "japanese_voice": "アクティブなウィンドウを閉じたよ。"
         }
 
+    # Guard: Jangan pernah memicu musik/youtube jika pesan membicarakan Hermes, debugging, atau obrolan teknis/panjang
+    has_hermes = bool(re.search(r"\bhermes\b", t))
+    is_discussion = bool(re.search(r"\b(kenapa|mengapa|bingung|benerin|perbaiki|masalah|bug|eror|error|halu|chatgpt|voice|suara|ngomong|bicara|jawaban|tugas|koding|coding|script|program)\b", t))
+    is_long_text = len(t.split()) > 10
+
     # 5.3. Spotify Music Launcher (Prioritas sebelum YouTube)
     is_spotify = bool(re.search(r"\b(spotify)\b", t))
-    if is_spotify and any(k in t for k in ("setel", "putar", "puterin", "play", "dengerin", "nyalain", "lagu", "musik", "buka")):
+    if not has_hermes and not is_discussion and not is_long_text and is_spotify and any(k in t for k in ("setel", "putar", "puterin", "play", "dengerin", "nyalain", "lagu", "musik", "buka")):
         clean_s = re.sub(r"\b(di|ke|lewat|dari)\s+spotify\b", " ", t, flags=re.I)
         clean_s = re.sub(r"\bspotify\b", " ", clean_s, flags=re.I)
         clean_s = re.sub(r"\b(buka|bukain|open|setel(kan)?|putar(kan)?|puterin|play|dengerin|nyalain)\b", " ", clean_s, flags=re.I)
@@ -1868,9 +2079,12 @@ def fast_intent_detection(text: str) -> Optional[dict]:
 
     # 6. YouTube & Setel Musik (Smart Extraction & Direct Video Launcher)
     is_yt = bool(re.search(r"\b(youtube|yt)\b", t))
-    is_music = bool(re.search(r"\b(setel|putar|puterin|play|dengerin|nyalain)\b", t))
+    has_music_kw = bool(re.search(r"\b(lagu|musik|video|soundtrack|ost|playlist|audio|track|album)\b", t))
+    is_explicit_music_cmd = bool(re.search(r"\b(setel|putar|puterin|play)\b", t))
+    is_music = (is_explicit_music_cmd and not is_discussion) or (has_music_kw and any(k in t for k in ("dengerin", "nyalain", "setel", "putar", "play")))
+
     has_close_instruction = bool(re.search(r"\b(sisain|sisanya|tutup|close|matiin)\b", t))
-    if not is_spotify and not has_close_instruction and (is_yt or (is_music and not re.search(r"\b(word|excel|vscode|app|aplikasi|notepad|chrome|powerpoint|ppt)\b", t))):
+    if not has_hermes and not is_spotify and not has_close_instruction and not is_discussion and not is_long_text and (is_yt or (is_music and not re.search(r"\b(word|excel|vscode|app|aplikasi|notepad|chrome|powerpoint|ppt)\b", t))):
         clean_q = re.sub(r"\b(di|ke|lewat|dari)\s+(youtube|yt)\b", " ", t, flags=re.I)
         clean_q = re.sub(r"\b(youtube|yt)\b", " ", clean_q, flags=re.I)
         clean_q = re.sub(r"\b(buka|bukain|open)\b", " ", clean_q, flags=re.I)
@@ -1992,6 +2206,35 @@ def fast_intent_detection(text: str) -> Optional[dict]:
     if re.search(r"\b(prev\s+lagu|lagu\s+sebelumnya)\b", t):
         return {"action": "prev_track", "action_param": "", "task_title": "", "mood": "cheerful", "reply": "Lagu di laptop sudah diputar ke track sebelumnya! ⏮️", "japanese_voice": "前の曲に戻したよ。"}
 
+    # 11b. Ringing Laptop & Ringing Phone (Fitur Saling Membunyikan / Pencarian Perangkat)
+    if re.search(r"\b(bunyi(?:in|kan)?\s+laptop|ring\s+laptop|alarm\s+laptop|cari\s+laptop|dimana\s+laptop)\b", t):
+        return {
+            "action": "ring_laptop",
+            "action_param": "",
+            "task_title": "",
+            "mood": "caring",
+            "reply": "Laptop sekarang sedang berdering keras dengan volume maksimal sayang! 🔔📢 Segera temukan laptopmu ya~ Kalau sudah ketemu, bilang 'stop alarm' untuk mematikannya!",
+            "japanese_voice": "パソコンのアラームを最大音量で鳴らしたよ！早く見つけてね。"
+        }
+    if re.search(r"\b(stop\s+(?:alarm|ring|bunyi)|mati(?:in|kan)?\s+alarm|diam\s+laptop|hentikan\s+alarm)\b", t):
+        return {
+            "action": "stop_ring_laptop",
+            "action_param": "",
+            "task_title": "",
+            "mood": "caring",
+            "reply": "Alarm dering laptop sudah Mahiru matikan ya sayang! 🔕 Senang laptopnya sudah ketemu~",
+            "japanese_voice": "アラームを止めたよ、見つかってよかったね。"
+        }
+    if re.search(r"\b(bunyi(?:in|kan)?\s+(?:hp|ponsel|telepon)|ring\s+(?:hp|phone)|alarm\s+hp|cari\s+hp|dimana\s+hp)\b", t):
+        return {
+            "action": "ring_phone",
+            "action_param": "",
+            "task_title": "",
+            "mood": "caring",
+            "reply": "Mahiru sudah kirimkan sinyal darurat ke hapemu sayang! 📱🚨 Cek hapemu ya, semoga cepat ketemu~",
+            "japanese_voice": "スマホに緊急信号を送ったよ！確認してみてね。"
+        }
+
     # 12. Daftar Tugas / Jadwal / Sisa Waktu Deadline
     if re.search(r"\b(daftar\s+tugas|jadwal\s+tugas|cek\s+tugas|sisa\s+tugas|lihat\s+tugas|to\s*do\s*list|kirim\s+jadwal|deadline\s+berapa\s+lama|berapa\s+lama\s+lagi)\b", t):
         return {
@@ -2074,44 +2317,142 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             }
 
     # 15. Kirim Pesan WhatsApp ke Kontak / Teman (Multi-Contact & Contact Name Resolver)
-    send_cmd_match = re.search(r"(?:ok\s+)?(?:kirim\s+(?:pesan|wa|chat)?\s*ke|chat|wa\s+ke)\s+([a-zA-Z0-9\s,\+&]+?)(?:\s*[:=]|\s+(?:ngomong|bilang|isinya|pesan(?:nya)?)\s*[:=]?|\n+pesan(?:nya)?\s*[:=]?\s*|\n+)\s*(.+)$", t, re.I | re.S)
-    if send_cmd_match:
-        targets_str = send_cmd_match.group(1).strip()
-        msg_body = send_cmd_match.group(2).strip(" :\"'\n")
-        raw_targets = re.split(r"[,&]|\s+dan\s+", targets_str)
-        targets = [x.strip() for x in raw_targets if x.strip()]
-        
+    # Mencakup variasi: coba tes deh ngomong ke Mathew, ngomong ke Mathew, bilang ke Basayev, sampaikan ke..., wa si..., chat...
+    send_verb_pat = r"^(?:ok\s+|coba\s+(?:tes\s+(?:deh\s+)?)?)?(?:kirim\s+(?:pesan|wa|chat)?|chat|wa|ngomong|bilang|sampaikan)(?:\s+(?:ke|sama|pada|untuk))?\s+(?:(?:si|kak|bang|mas|mbak|bro|teman)\s+)?"
+    m_send_verb = re.match(send_verb_pat, t, re.I)
+    if m_send_verb and not re.search(r"\b(file|dokumen|doc|pdf|txt|makalah|laporan)\b", t, re.I):
+        rest = t[m_send_verb.end():].strip()
+        if rest:
+            target_str = ""
+            msg_body = ""
+            sep_kw = re.search(r"\s+(?:ngomong|bilang|isinya)\s*[:=]?\s*|\s+pesan(?:nya)?(?:\s+ini)?\s*[:=]\s*", rest, re.I)
+            sep_punc = re.search(r"[:=\n]+", rest)
+            
+            if sep_kw and (not sep_punc or sep_kw.start() < sep_punc.start()):
+                target_str = rest[:sep_kw.start()].strip()
+                msg_body = rest[sep_kw.end():].strip()
+            elif sep_punc:
+                target_str = rest[:sep_punc.start()].strip()
+                msg_body = rest[sep_punc.end():].strip()
+            else:
+                words = rest.split()
+                if len(words) >= 2:
+                    target_str = words[0]
+                    msg_body = " ".join(words[1:])
+                else:
+                    target_str = rest
+                    msg_body = ""
+            
+            target_str = target_str.rstrip(".,!?")
+            msg_body = re.sub(r"^(?:(?:pesan(?:nya)?\s*)?(?:ini)?\s*[:=]?\s*)+", "", msg_body, flags=re.I).strip(" :\"'\n")
+            
+            if target_str and msg_body:
+                raw_targets = re.split(r"[,&]|\s+dan\s+", target_str)
+                targets = [x.strip() for x in raw_targets if x.strip()]
+                
+                resolved_contacts = []
+                ambiguous_contacts = []
+                unknown_contacts = []
+                
+                for tgt in targets:
+                    found = resolve_contact_number(tgt)
+                    if found:
+                        if isinstance(found, tuple) and found[0] == "AMBIGUOUS":
+                            ambiguous_contacts.append((tgt, found[1]))
+                        else:
+                            resolved_contacts.append({"query": tgt, "phone": found[0], "name": found[1]})
+                    else:
+                        unknown_contacts.append(tgt)
+                        
+                if ambiguous_contacts:
+                    tgt_name, matches = ambiguous_contacts[0]
+                    match_str = ", ".join([f"{m['name']} ({m['phone']})" for m in matches[:4]])
+                    return {
+                        "action": "none",
+                        "action_param": "",
+                        "task_title": "",
+                        "mood": "caring",
+                        "reply": f"Sayang, untuk '{tgt_name}' di buku kontak ada beberapa nama yang mirip nih:\n{match_str}\nMau kirim ke yang mana sayang? Tolong sebutkan nama lengkapnya ya~ 💕",
+                        "japanese_voice": "どれに送るか教えてね？"
+                    }
+                elif resolved_contacts:
+                    contact_names = ", ".join([c["name"] for c in resolved_contacts])
+                    return {
+                        "action": "send_wa",
+                        "action_param": json.dumps(resolved_contacts),
+                        "task_title": msg_body,
+                        "extra_data": {"resolved": resolved_contacts, "unknown": unknown_contacts},
+                        "mood": "caring",
+                        "reply": f"Siap sayang, pesan untuk {contact_names} sudah Mahiru proses kirimkan ya! 💌✨\nIsi pesan: \"{msg_body}\"",
+                        "japanese_voice": "うん、メッセージをちゃんとお友達に送っておいたよ！安心してね。"
+                    }
+                elif unknown_contacts:
+                    unk_str = ", ".join(unknown_contacts)
+                    return {
+                        "action": "none",
+                        "action_param": "",
+                        "task_title": "",
+                        "mood": "shy",
+                        "reply": f"Sayangku, Mahiru belum punya nomor WhatsApp {unk_str} di buku kontak... 🥺 Boleh sebutin nomornya misal: \"simpan nomor {unknown_contacts[0]} 08xxx\"? Nanti langsung Mahiru catat dan kirimkan pesannya! 💕",
+                        "japanese_voice": "ごめんね、お友達の電話番号がまだ登録されていないみたい…教えてくれる？"
+                    }
+
+    # 15b. Kirim File / Dokumen ke Kontak atau ke WA Pengguna
+    file_cmd_match = re.search(r"(?:ok\s+)?(?:kirim|share|bagikan)\s+(?:file|dokumen|doc|pdf|txt|makalah|laporan)\s+([a-zA-Z0-9\.\-_\s]+?)(?:\s+(?:ke|buat)\s+([a-zA-Z0-9\s,\+&]+))?$", t, re.I)
+    if file_cmd_match:
+        file_query = file_cmd_match.group(1).strip()
+        target_str = (file_cmd_match.group(2) or "").strip()
         resolved_contacts = []
         unknown_contacts = []
+        if target_str and target_str.lower() not in ("wa", "saya", "aku", "hp", "ku", "sendiri"):
+            raw_targets = re.split(r"[,&]|\s+dan\s+", target_str)
+            for tgt in raw_targets:
+                tgt_s = tgt.strip()
+                if not tgt_s: continue
+                found = resolve_contact_number(tgt_s)
+                if found:
+                    resolved_contacts.append({"query": tgt_s, "phone": found[0], "name": found[1]})
+                else:
+                    unknown_contacts.append(tgt_s)
+                    
+        return {
+            "action": "send_document",
+            "action_param": file_query,
+            "task_title": file_query,
+            "extra_data": {"resolved": resolved_contacts, "unknown": unknown_contacts},
+            "mood": "cheerful",
+            "reply": f"Siap sayang! Mahiru siapkan file/dokumen '{file_query}' dan langsung kirimkan ke WhatsApp ya! 📄✨",
+            "japanese_voice": "うん！ファイルを準備して送るね。ちょっと待っててね！"
+        }
+
+    # 15c. Kirim Gambar / Screenshot / Foto CCTV ke Kontak atau WA Pengguna
+    img_cmd_match = re.search(r"(?:ok\s+)?(?:kirim|share)\s+(?:foto\s+layar|screenshot|tangkapan\s+layar|foto\s+cctv|foto\s+kamera|gambar)\s*(?:(?:ke|buat)\s+([a-zA-Z0-9\s,\+&]+))?$", t, re.I)
+    if img_cmd_match:
+        target_str = (img_cmd_match.group(1) or "").strip()
+        resolved_contacts = []
+        unknown_contacts = []
+        if target_str and target_str.lower() not in ("wa", "saya", "aku", "hp", "ku", "sendiri"):
+            raw_targets = re.split(r"[,&]|\s+dan\s+", target_str)
+            for tgt in raw_targets:
+                tgt_s = tgt.strip()
+                if not tgt_s: continue
+                found = resolve_contact_number(tgt_s)
+                if found:
+                    resolved_contacts.append({"query": tgt_s, "phone": found[0], "name": found[1]})
+                else:
+                    unknown_contacts.append(tgt_s)
         
-        for tgt in targets:
-            found = resolve_contact_number(tgt)
-            if found:
-                resolved_contacts.append({"query": tgt, "phone": found[0], "name": found[1]})
-            else:
-                unknown_contacts.append(tgt)
-                
-        if resolved_contacts:
-            contact_names = ", ".join([c["name"] for c in resolved_contacts])
-            return {
-                "action": "send_wa",
-                "action_param": json.dumps(resolved_contacts),
-                "task_title": msg_body,
-                "extra_data": {"resolved": resolved_contacts, "unknown": unknown_contacts},
-                "mood": "caring",
-                "reply": f"Siap sayang, pesan untuk {contact_names} sudah Mahiru proses kirimkan ya! 💌✨\nIsi pesan: \"{msg_body}\"",
-                "japanese_voice": "うん、メッセージをちゃんとお友達に送っておいたよ！安心してね。"
-            }
-        elif unknown_contacts:
-            unk_str = ", ".join(unknown_contacts)
-            return {
-                "action": "none",
-                "action_param": "",
-                "task_title": "",
-                "mood": "shy",
-                "reply": f"Sayangku, Mahiru belum punya nomor WhatsApp {unk_str} di buku kontak... 🥺 Boleh sebutin nomornya misal: \"simpan nomor {unknown_contacts[0]} 08xxx\"? Nanti langsung Mahiru catat dan kirimkan pesannya! 💕",
-                "japanese_voice": "ごめんね、お友達の電話番号がまだ登録されていないみたい…教えてくれる？"
-            }
+        is_cctv = any(k in t.lower() for k in ("cctv", "kamera", "foto kamar"))
+        act = "cctv_snapshot" if is_cctv else "screenshot"
+        return {
+            "action": "send_image",
+            "action_param": act,
+            "task_title": act,
+            "extra_data": {"resolved": resolved_contacts, "unknown": unknown_contacts},
+            "mood": "cheerful",
+            "reply": f"Siap sayang! Foto {'kamera CCTV' if is_cctv else 'layar laptop (screenshot)'} langsung Mahiru ambilkan dan kirimkan ke WhatsApp ya! 📷✨",
+            "japanese_voice": "うん、写真を撮って送るね！"
+        }
 
     return None
 
@@ -2123,10 +2464,6 @@ def sanitize_docx_text(text: str) -> str:
 
 def create_word_document(topic: str, content: str = "") -> str:
     """Creates a beautifully styled Word document (.docx) and returns its absolute path."""
-    from docx import Document
-    from docx.shared import Inches, Pt, RGBColor
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
-    
     topic = sanitize_docx_text(topic)
     gen_dir = os.path.join(FRONTEND_DIR, "assets", "generated")
     os.makedirs(gen_dir, exist_ok=True)
@@ -2134,6 +2471,18 @@ def create_word_document(topic: str, content: str = "") -> str:
     clean_name = re.sub(r"[^a-zA-Z0-9_\-]", "_", topic)[:40].strip("_")
     if not clean_name:
         clean_name = "Dokumen_Mahiru"
+        
+    try:
+        from docx import Document
+        from docx.shared import Inches, Pt, RGBColor
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+    except ImportError:
+        # Fallback jika docx belum terpasang di environment ini
+        txt_path = os.path.join(gen_dir, f"{clean_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt")
+        with open(txt_path, "w", encoding="utf-8") as f:
+            f.write(f"=== {topic.upper()} ===\n\n{content}\n\n---\nDibuat oleh Mahiru Shiina")
+        return txt_path
+    
     filename = f"{clean_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.docx"
     filepath = os.path.join(gen_dir, filename)
     
@@ -2213,6 +2562,126 @@ def create_word_document(topic: str, content: str = "") -> str:
     doc.save(filepath)
     return filepath
 
+def create_pdf_document(topic: str, content: str = "") -> str:
+    """Creates a beautifully styled PDF document and returns its absolute path."""
+    gen_dir = os.path.join(FRONTEND_DIR, "assets", "generated")
+    os.makedirs(gen_dir, exist_ok=True)
+    clean_name = re.sub(r"[^a-zA-Z0-9_\-]", "_", topic)[:40].strip("_") or "Dokumen_Mahiru"
+    pdf_path = os.path.join(gen_dir, f"{clean_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf")
+
+    # 1. Coba konversi via Word .docx + Word COM (Kualitas Word Asli)
+    try:
+        docx_path = create_word_document(topic, content)
+        if docx_path.endswith(".docx"):
+            import win32com.client
+            import pythoncom
+            pythoncom.CoInitialize()
+            word = win32com.client.Dispatch("Word.Application")
+            word.Visible = False
+            doc = word.Documents.Open(os.path.abspath(docx_path))
+            doc.SaveAs(os.path.abspath(pdf_path), FileFormat=17) # 17 = wdFormatPDF
+            doc.Close()
+            word.Quit()
+            pythoncom.CoUninitialize()
+            if os.path.exists(pdf_path):
+                return pdf_path
+    except Exception as e:
+        print("[PDF Word COM Error]:", e)
+
+    # 2. Fallback Pure Python PDF 1.4 Generator (Nol dependensi, 100% tahan error)
+    try:
+        lines = [f"MAHIRU ASSISTANT - {topic.upper()}", "=" * 40, ""]
+        lines.extend((content or f"Dokumen mengenai {topic} disusun oleh Mahiru Shiina.").split("\n"))
+        
+        stream_ops = ["BT", "/F1 12 Tf", "16 TL", "50 750 Td"]
+        for line in lines:
+            clean = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+            while len(clean) > 70:
+                stream_ops.append(f"({clean[:70]}) '")
+                clean = clean[70:]
+            stream_ops.append(f"({clean}) '")
+        stream_ops.append("ET")
+        stream_data = "\n".join(stream_ops).encode("latin-1", errors="replace")
+        
+        objects = [
+            b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj",
+            b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj",
+            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj",
+            f"4 0 obj\n<< /Length {len(stream_data)} >>\nstream\n".encode("latin-1") + stream_data + b"\nendstream\nendobj",
+            b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj"
+        ]
+        
+        pdf = [b"%PDF-1.4"]
+        xref = [0]
+        pos = len(pdf[0]) + 1
+        for obj in objects:
+            xref.append(pos)
+            pdf.append(obj)
+            pos += len(obj) + 1
+            
+        xref_pos = pos
+        xref_table = [f"xref\n0 {len(xref)}\n0000000000 65535 f ".encode("latin-1")]
+        for offset in xref[1:]:
+            xref_table.append(f"{offset:010d} 00000 n ".encode("latin-1"))
+        pdf.append(b"\n".join(xref_table))
+        pdf.append(f"trailer\n<< /Size {len(xref)} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF".encode("latin-1"))
+        
+        with open(pdf_path, "wb") as f:
+            f.write(b"\n".join(pdf))
+        return pdf_path
+    except Exception as e:
+        print("[Pure Python PDF Error]:", e)
+
+    return os.path.join(gen_dir, f"{clean_name}.txt")
+
+async def run_hermes_autonomous_job(task_prompt: str, target_wa: str):
+    """Menjalankan tugas otonom via Hermes CLI di background dan mengirimkan hasilnya langsung ke WhatsApp user."""
+    print(f"[Hermes Worker] Memulai pengerjaan tugas dari WA: '{task_prompt[:80]}'")
+    start_time = time.time()
+    
+    def _exec():
+        try:
+            cmd = ["hermes", "chat", "-q", task_prompt]
+            res = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=300,
+                encoding="utf-8",
+                errors="ignore",
+                cwd=APP_DIR
+            )
+            out = res.stdout.strip() if res.returncode == 0 and res.stdout.strip() else (res.stdout.strip() or res.stderr.strip())
+            return out or "Tugas telah selesai dijalankan oleh Hermes Agent."
+        except subprocess.TimeoutExpired:
+            return "Waktu eksekusi tugas melebihi batas (timeout 5 menit). Hermes telah menghentikan proses."
+        except Exception as e:
+            return f"Terjadi kesalahan saat mengeksekusi Hermes: {e}"
+
+    result_text = await asyncio.to_thread(_exec)
+    duration = int(time.time() - start_time)
+    
+    # Format pesan laporan rapi
+    report_msg = (
+        f"🌸 *[LAPORAN TUGAS SELESAI - HERMES AGENT]*\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"⏱️ *Durasi Pengerjaan:* {duration} detik\n"
+        f"📋 *Perintah:* {task_prompt[:120]}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"{result_text}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"Sayang, tugas di laptop sudah Mahiru selesaikan rapi ya! 💕"
+    )
+    
+    try:
+        requests.post(
+            "http://127.0.0.1:8001/send",
+            json={"target": target_wa, "message": report_msg},
+            timeout=15
+        )
+    except Exception as e:
+        print("[Hermes Worker] Gagal mengirim laporan ke WA:", e)
+
 def run_hermes_cli_task(prompt: str) -> str:
     """Delegates a heavy reasoning or agent task to Hermes Agent CLI."""
     try:
@@ -2230,7 +2699,8 @@ LAPTOP_ACTIONS = (
     "play_pause", "next_track", "prev_track", "show_desktop", "close_window", "close_tab", "close_app", "cmd", "active_window",
     "next_tab", "prev_tab", "alt_tab", "fullscreen", "fullscreen_video", "exit_fullscreen", "next_slide", "prev_slide", "start_ppt",
     "switch_window", "switch_window_fullscreen", "canva_fullscreen",
-    "cctv", "camera", "camera_snapshot", "snapshot_camera"
+    "cctv", "camera", "camera_snapshot", "snapshot_camera",
+    "ring_laptop", "stop_ring_laptop", "bunyikan_laptop", "alarm_laptop", "cari_laptop", "stop_alarm", "ring_phone"
 )
 
 def execute_mahiru_action(action: str, task_title: str, background_tasks: BackgroundTasks, action_param: str = "", extra_data: Optional[dict] = None, raw_msg: str = "") -> dict:
@@ -2306,6 +2776,29 @@ def execute_mahiru_action(action: str, task_title: str, background_tasks: Backgr
         result["detail"] = f"Dokumen Word '{filename}' berhasil dibuat!"
         result["document_path"] = filepath
         result["file_url"] = f"/static/assets/generated/{filename}"
+
+        resolved = extra_data.get("extra_data", {}).get("resolved", []) if extra_data else []
+        if not resolved and extra_data:
+            resolved = extra_data.get("resolved", [])
+            
+        if resolved:
+            success_names = []
+            for c in resolved:
+                target_jid = f"{c['phone']}@s.whatsapp.net"
+                try:
+                    r = requests.post("http://127.0.0.1:8001/send", json={
+                        "target": target_jid,
+                        "document_path": filepath,
+                        "message": f"Halo {c['name']}, ini dokumen Word '{filename}' mengenai '{topic}' dari Ferdinand melalui Mahiru Shiina. 📄✨"
+                    }, timeout=15)
+                    d = r.json()
+                    if d.get("status"):
+                        success_names.append(f"{c['name']} ({c['phone']})")
+                except Exception as e:
+                    print("Error sending created doc to contact:", e)
+            if success_names:
+                result["detail"] += f"\n\nBerhasil dikirim ke:\n" + "\n".join([f"• {x}" for x in success_names])
+
         return result
 
     elif action == "add_task":
@@ -2405,13 +2898,30 @@ def execute_mahiru_action(action: str, task_title: str, background_tasks: Backgr
         except Exception:
             pass
             
-        if not contacts_to_send and action_param:
-            # Single phone number / raw
-            clean_num = action_param.replace("+", "").replace("-", "").replace(" ", "")
-            if clean_num.startswith("08"):
-                clean_num = "628" + clean_num[2:]
-            contacts_to_send = [{"query": action_param, "phone": clean_num, "name": action_param}]
-            
+        target_candidate = action_param or (extra_data.get("target_phone") if extra_data else "") or ""
+        if not contacts_to_send and target_candidate:
+            # Cek apakah target_candidate langsung berupa nomor HP atau nama kontak
+            clean_num = re.sub(r"[^0-9]", "", str(target_candidate))
+            if len(clean_num) >= 9 and (str(target_candidate).startswith("08") or str(target_candidate).startswith("62") or str(target_candidate).startswith("+62")):
+                if clean_num.startswith("08"):
+                    clean_num = "628" + clean_num[2:]
+                contacts_to_send = [{"query": str(target_candidate), "phone": clean_num, "name": str(target_candidate)}]
+            else:
+                found = resolve_contact_number(str(target_candidate))
+                if found:
+                    if isinstance(found, tuple) and found[0] == "AMBIGUOUS":
+                        matches = found[1]
+                        match_str = ", ".join([f"{m['name']} ({m['phone']})" for m in matches[:4]])
+                        result["executed"] = False
+                        result["detail"] = f"Ada beberapa kontak yang cocok untuk '{target_candidate}': {match_str}. Tolong sebutkan nama lengkapnya ya sayang."
+                        return result
+                    else:
+                        contacts_to_send = [{"query": str(target_candidate), "phone": found[0], "name": found[1]}]
+                else:
+                    result["executed"] = False
+                    result["detail"] = f"Nomor untuk '{target_candidate}' belum ada di buku kontak sayang."
+                    return result
+
         if not contacts_to_send:
             result["executed"] = False
             result["detail"] = "Nomor tujuan belum lengkap sayang."
@@ -2445,6 +2955,137 @@ def execute_mahiru_action(action: str, task_title: str, background_tasks: Backgr
             
         result["executed"] = bool(success_names)
         result["detail"] = "\n\n".join(details)
+        return result
+
+    elif action == "send_document":
+        file_query = action_param or task_title or "dokumen"
+        resolved = extra_data.get("extra_data", {}).get("resolved", []) if extra_data else []
+        is_pdf_requested = "pdf" in file_query.lower() or "pdf" in (raw_msg or "").lower()
+        
+        # Cari file di folder dokumen / downloads / generated / workspace
+        search_dirs = [
+            os.path.join(FRONTEND_DIR, "assets", "generated"),
+            APP_DIR,
+            os.path.expanduser("~/Downloads"),
+            os.path.expanduser("~/Documents"),
+        ]
+        found_file = None
+        target_ext = ".pdf" if is_pdf_requested else None
+        for d in search_dirs:
+            if not os.path.exists(d): continue
+            for f in os.listdir(d):
+                if file_query.lower() in f.lower() and not f.endswith(".tmp"):
+                    if target_ext and not f.lower().endswith(target_ext):
+                        continue
+                    found_file = os.path.join(d, f)
+                    break
+            if found_file: break
+            
+        if not found_file:
+            for d in search_dirs:
+                if not os.path.exists(d): continue
+                for f in os.listdir(d):
+                    if file_query.lower() in f.lower() and not f.endswith(".tmp"):
+                        found_file = os.path.join(d, f)
+                        break
+                if found_file: break
+            
+        # Jika belum ada file yang cocok, otomatis generate dokumen Word (.docx) atau PDF (.pdf)
+        if not found_file:
+            clean_topic = re.sub(r"(?i)\b(file|dokumen|doc|pdf)\b", "", file_query).strip() or file_query
+            doc_content = f"Dokumen dan karya mengenai '{clean_topic}' yang disusun rapi dan penuh kasih sayang oleh Mahiru Shiina untuk Ferdinand."
+            if "puisi" in clean_topic.lower() or "puisi" in (raw_msg or "").lower():
+                doc_content = (
+                    f"Kumpulan Puisi Hangat: {clean_topic.title()}\n\n"
+                    "Di antara riak hening dan redup senja,\n"
+                    "Ada langkah yang selalu kuharap tiba.\n"
+                    "Bukan sekadar bayang di balik jendela,\n"
+                    "Melainkan dirimu, yang membuat hariku bernyawa.\n\n"
+                    "Bila dunia terasa dingin dan lelah membayang,\n"
+                    "Ingatlah ada hangat yang tak pernah hilang.\n"
+                    "Dalam setiap bait doa yang kupanjangkan senyap,\n"
+                    "Untukmu, Ferdinand, tempat setiaku menetap.\n\n"
+                    "Dengan segenap kasih,\n"
+                    "Mahiru Shiina"
+                )
+            if is_pdf_requested:
+                found_file = create_pdf_document(clean_topic, doc_content)
+            else:
+                found_file = create_word_document(clean_topic, doc_content)
+            
+        filename = os.path.basename(found_file)
+        result["document_path"] = found_file
+        result["executed"] = True
+        result["detail"] = f"Dokumen '{filename}' siap dikirimkan!"
+        
+        # Kirim ke kontak tujuan jika ada (misal Basayev atau Mathew)
+        if resolved:
+            success_names = []
+            for c in resolved:
+                target_jid = f"{c['phone']}@s.whatsapp.net"
+                try:
+                    r = requests.post("http://127.0.0.1:8001/send", json={
+                        "target": target_jid,
+                        "document_path": found_file,
+                        "message": f"Halo {c['name']}, ini dokumen '{filename}' yang dikirimkan Ferdinand melalui Mahiru Shiina. 📄✨"
+                    }, timeout=15)
+                    d = r.json()
+                    if d.get("status"):
+                        success_names.append(f"{c['name']} ({c['phone']})")
+                except Exception as e:
+                    print("Error sending doc to contact:", e)
+            if success_names:
+                result["detail"] = f"Dokumen '{filename}' berhasil dikirim ke:\n" + "\n".join([f"• {x}" for x in success_names])
+        return result
+
+    elif action == "send_image":
+        img_type = action_param or "screenshot"
+        resolved = extra_data.get("extra_data", {}).get("resolved", []) if extra_data else []
+        
+        img_path = None
+        if img_type == "cctv_snapshot":
+            r_cctv = execute_mahiru_action("cctv_snapshot", "", background_tasks)
+            img_path = r_cctv.get("image_path")
+        else:
+            r_ss = execute_mahiru_action("screenshot", "", background_tasks)
+            img_path = r_ss.get("image_path")
+            
+        result["image_path"] = img_path
+        result["executed"] = bool(img_path and os.path.exists(img_path))
+        result["detail"] = f"Foto {'kamera CCTV' if img_type == 'cctv_snapshot' else 'layar laptop (screenshot)'} berhasil diambil!"
+        
+        if resolved and img_path:
+            success_names = []
+            for c in resolved:
+                target_jid = f"{c['phone']}@s.whatsapp.net"
+                try:
+                    r = requests.post("http://127.0.0.1:8001/send", json={
+                        "target": target_jid,
+                        "image_path": img_path,
+                        "message": f"Halo {c['name']}, ini foto {img_type} dari Ferdinand via Mahiru Assistant. 📷✨"
+                    }, timeout=15)
+                    d = r.json()
+                    if d.get("status"):
+                        success_names.append(f"{c['name']} ({c['phone']})")
+                except Exception as e:
+                    print("Error sending image to contact:", e)
+            if success_names:
+                result["detail"] = f"Foto berhasil dikirim ke:\n" + "\n".join([f"• {x}" for x in success_names])
+        return result
+
+    elif action == "ring_phone":
+        # Kirim sinyal alarm pencarian ke HP pengguna
+        user_phone = get_setting("wa_phone", "081286799319")
+        clean_user_phone = re.sub(r"[^0-9]", "", user_phone)
+        if clean_user_phone.startswith("08"):
+            clean_user_phone = "628" + clean_user_phone[2:]
+        emergency_msg = "🚨🚨🚨 *[ALARM PENCARIAN HP - MAHIRU]* 🚨🚨🚨\nFerdinand, hapemu sedang dicari dari laptop!\nBunyikan suara sekarang!"
+        try:
+            requests.post("http://127.0.0.1:8001/send", json={"target": f"{clean_user_phone}@s.whatsapp.net", "message": emergency_msg}, timeout=5)
+        except Exception:
+            pass
+        result["executed"] = True
+        result["detail"] = "Sinyal alarm darurat pencarian HP telah dikirimkan ke ponsel sayang!"
         return result
 
     else:
@@ -2608,6 +3249,23 @@ async def whatsapp_webhook(request: Request, background_tasks: BackgroundTasks):
         action="none"
     )
 
+    # 0. Deteksi Delegasi Tugas Otonom ke Hermes Agent dari HP
+    hermes_explicit = bool(re.search(r"\b(?:suruh\s+hermes|minta\s+hermes|lewat\s+hermes|pake\s+hermes|pakai\s+hermes|via\s+hermes|delegasi\s+hermes)\b", msg_raw, re.I))
+    hermes_task_prefix = re.match(r"^(?:hermes(?:,?\s+tolong)?|tugas(?:\s+hermes)?|kerjakan|update\s+aplikasi|perbaiki\s+bug|bikin\s+program|bikin\s+script|koding|coding)\s*[:=]?\s*(.+)$", msg_raw, re.I | re.S)
+    hermes_mention = bool(re.search(r"\bhermes\b", msg_raw, re.I)) and bool(re.search(r"\b(benerin|perbaiki|kerjakan|kerjain|analisis|cek|coding|koding|upgrade|solusi|tugas|script|program|fix)\b", msg_raw, re.I))
+
+    if (hermes_explicit or hermes_task_prefix or hermes_mention) and not audio_bytes and not image_bytes and not document_text:
+        task_body = hermes_task_prefix.group(1).strip() if hermes_task_prefix else msg_raw.strip()
+        ack_reply = f"Siap sayang! Tugasmu: '{task_body[:80]}...' sedang Mahiru serahkan ke Hermes Agent di laptop ya! 💻⚙️\n\nHermes sedang bekerja di latar belakang laptop. Begitu selesai, laporan dan hasilnya langsung Mahiru kirimkan ke chat WhatsApp ini ya sayang~ 💕"
+        asyncio.create_task(run_hermes_autonomous_job(task_body, wa_phone))
+        full_wa_ack = f"🌸 *[MAHIRU ASSISTANT]*\n━━━━━━━━━━━━━━━━━━━━━━━━\n{ack_reply}\n━━━━━━━━━━━━━━━━━━━━━━━━"
+        try:
+            requests.post("http://127.0.0.1:8001/send", json={"target": wa_phone, "message": full_wa_ack}, timeout=10)
+        except Exception:
+            pass
+        save_chat_message(source="whatsapp", sender="mahiru", content=ack_reply, action="hermes_task", mood="caring")
+        return {"status": True, "action": "hermes_task", "reply": ack_reply}
+
     # 1. Jalur Cepat (Fast-Path Intent) untuk perintah laptop, tugas, dan kontrol instan
     fast_res = None
     if not audio_bytes and not image_bytes and not document_text and msg_raw:
@@ -2666,6 +3324,10 @@ async def whatsapp_webhook(request: Request, background_tasks: BackgroundTasks):
         extra_detail = f"\n\n📖 *Buku Kontak:* {action_info['detail']}"
     elif action == "send_wa" and action_info.get("detail"):
         extra_detail = f"\n\n💌 *Status Pengiriman Pesan:*\n{action_info['detail']}"
+    elif action == "delegate_hermes":
+        hermes_subtask = action_param if action_param else msg_raw
+        asyncio.create_task(run_hermes_autonomous_job(hermes_subtask, wa_phone))
+        extra_detail = f"\n\n⚙️ *Hermes Agent:* Tugas sedang dikerjakan secara otonom di laptop. Hasil dan laporannya akan segera Mahiru kirimkan ke sini ya sayang~ 💕"
 
     full_wa_reply = f"🌸 *[MAHIRU ASSISTANT]*\n━━━━━━━━━━━━━━━━━━━━━━━━\n{reply_text}{extra_detail}\n━━━━━━━━━━━━━━━━━━━━━━━━"
 
@@ -2899,6 +3561,89 @@ async def chat_with_mahiru(
         "action_detail": action_info.get("detail", ""),
         "image_url": action_info.get("image_url"),
         "file_url": action_info.get("file_url")
+    }
+
+@app.post("/api/voice_call")
+async def voice_call_endpoint(
+    audio: Optional[UploadFile] = File(None),
+    text: Optional[str] = Form(None)
+):
+    """Endpoint Realtime Voice Call ala ChatGPT Voice Mode bersama Mahiru Shiina."""
+    user_text = ""
+    if text and text.strip():
+        user_text = text.strip()
+
+    if not user_text and audio:
+        try:
+            raw_audio = await audio.read()
+            if raw_audio:
+                temp_in = os.path.join(APP_DIR, f"temp_call_{int(time.time()*1000)}.bin")
+                temp_out = os.path.join(APP_DIR, f"temp_call_{int(time.time()*1000)}.wav")
+                with open(temp_in, "wb") as f:
+                    f.write(raw_audio)
+                
+                conv = subprocess.run(
+                    ["ffmpeg", "-y", "-i", temp_in, "-ar", "16000", "-ac", "1", temp_out],
+                    capture_output=True,
+                    timeout=10
+                )
+                if conv.returncode == 0 and os.path.exists(temp_out):
+                    transcribed = transcribe_audio_file(temp_out)
+                    if transcribed and len(transcribed) > 1:
+                        user_text = transcribed
+                try:
+                    if os.path.exists(temp_in): os.remove(temp_in)
+                    if os.path.exists(temp_out): os.remove(temp_out)
+                except Exception:
+                    pass
+        except Exception as e:
+            print("[Voice Call] Audio read error:", e)
+
+    if not user_text:
+        return {"status": False, "reply": "Mahiru belum mendengar suaramu dengan jelas sayang... Boleh diulang?", "user_text": ""}
+
+    # Simpan percakapan user di riwayat database
+    save_chat_message(
+        source="voice_call",
+        sender="user",
+        content=user_text,
+        action="none"
+    )
+
+    # Query Mahiru Brain dengan persona telepon suara yang hangat, ringkas, & responsif
+    brain_res = await asyncio.to_thread(
+        query_mahiru_brain,
+        prompt_text=user_text,
+        source="voice_call"
+    )
+
+    reply_text = brain_res.get("reply", "Iya sayang, Mahiru di sini mendengarkanmu~ 💕")
+    jp_voice = brain_res.get("japanese_voice") or "はい、いつもそばにいるよ、ダーリン♪"
+    mood = brain_res.get("mood", "caring")
+    action = brain_res.get("action", "none")
+
+    # Simpan balasan Mahiru ke riwayat database
+    save_chat_message(
+        source="voice_call",
+        sender="mahiru",
+        content=reply_text,
+        action=action,
+        mood=mood
+    )
+    
+    # Generate suara Mahiru
+    voice_path = await generate_mahiru_voice_async(jp_voice)
+    audio_url = ""
+    if voice_path:
+        filename = os.path.basename(voice_path)
+        audio_url = f"/static/audio/{filename}"
+
+    return {
+        "status": True,
+        "user_text": user_text,
+        "reply": reply_text,
+        "japanese_voice": jp_voice,
+        "audio_url": audio_url
     }
 
 @app.get("/api/chat/history")

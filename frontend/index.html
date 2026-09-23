@@ -515,6 +515,44 @@
       border-color: #ffffff !important;
     }
 
+    /* 19. Voice Call Modal & Pulsating Waves */
+    @keyframes voiceRipple {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.8;
+      }
+      50% {
+        transform: scale(1.15);
+        opacity: 0.4;
+      }
+      100% {
+        transform: scale(1.35);
+        opacity: 0;
+      }
+    }
+    .voice-call-ripple {
+      animation: voiceRipple 2.4s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+    }
+    .voice-call-ripple-2 {
+      animation: voiceRipple 2.4s cubic-bezier(0, 0.2, 0.8, 1) infinite 0.8s;
+    }
+    .voice-call-ripple-3 {
+      animation: voiceRipple 2.4s cubic-bezier(0, 0.2, 0.8, 1) infinite 1.6s;
+    }
+    body.theme-cream #voiceCallModal {
+      background: radial-gradient(circle at center, #fff5f7 0%, #fcf9f5 100%) !important;
+      color: #2e1e28 !important;
+    }
+    body.theme-cream #voiceCallModal .text-white {
+      color: #2e1e28 !important;
+    }
+    body.theme-cream #voiceCallSubtitle {
+      background: rgba(255, 255, 255, 0.95) !important;
+      border: 1px solid rgba(244, 114, 182, 0.3) !important;
+      color: #2e1e28 !important;
+      box-shadow: 0 8px 24px -4px rgba(244, 114, 182, 0.15) !important;
+    }
+
   </style>
 </head>
 
@@ -554,8 +592,8 @@
       </div>
     </div>
 
-    <!-- Center: Segmented Pill View Controller (Linear Style) -->
-    <nav class="flex items-center p-1 rounded-xl bg-black/50 border border-white/[0.08] shadow-inner text-xs">
+    <!-- Center: Segmented Pill View Controller (Hidden on Mobile to Prevent Overflow) -->
+    <nav class="hidden md:flex items-center p-1 rounded-xl bg-black/50 border border-white/[0.08] shadow-inner text-xs">
       <button id="navTabTasks" onclick="switchView('tasks')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white/[0.12] text-white font-semibold text-xs transition border border-white/[0.15] shadow-sm">
         <i data-lucide="check-square" class="w-3.5 h-3.5 text-rose-400"></i>
         <span>Tugas</span>
@@ -571,7 +609,13 @@
     </nav>
 
     <!-- Right: Utility Deck & Status -->
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <!-- Voice Call Button (ChatGPT-Style Voice Mode) -->
+      <button onclick="startVoiceCall()" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 shadow-sm" title="Mulai Voice Call dengan Mahiru">
+        <i data-lucide="phone-call" class="w-3.5 h-3.5 text-rose-400 animate-pulse"></i>
+        <span class="hidden sm:inline">Call Mahiru</span>
+      </button>
+
       <!-- WA Status Badge -->
       <button onclick="openSettingsModal()" id="waStatusBadge" class="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-emerald-300 text-[11px] font-mono flex items-center gap-1.5 transition" title="Pengaturan WhatsApp Bridge">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
@@ -600,7 +644,7 @@
   <!-- ========================================================================= -->
   <!-- 2. MAIN WORKSPACE CONTENT -->
   <!-- ========================================================================= -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-24 md:pb-8">
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-36 sm:pb-28 md:pb-12">
 
     <!-- ======================================================================= -->
     <!-- VIEW A: TUGAS & ROMANCE TO-DO MATRIX -->
@@ -617,12 +661,12 @@
             <div class="flex items-start gap-3.5">
               <div class="relative shrink-0 cursor-pointer" onclick="sapaMahiru('cheer')">
                 <img id="mahiruExpressionImg" src="/static/assets/mahiru_welcome.jpg" alt="Mahiru" class="w-14 h-14 rounded-2xl object-cover border border-rose-500/30 shadow-md group-hover:scale-105 transition" />
-                <span id="mahiruMoodBadge" class="absolute -bottom-1 -right-1 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-rose-500 text-white border border-rose-300 shadow">Ceria</span>
               </div>
-              <div class="space-y-1">
-                <div class="flex items-center gap-1.5">
+              <div class="space-y-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
                   <h3 class="text-xs font-bold text-white">Mahiru Shiina</h3>
-                  <span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-mono">CV: 石見舞菜香</span>
+                  <span id="mahiruMoodBadge" class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white shadow-sm">Ceria</span>
+                  <span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono">CV: 石見舞菜香</span>
                 </div>
                 <p id="mahiruDialogue" class="text-[11px] text-neutral-300 italic line-clamp-3 leading-relaxed">
                   "Semangat belajarnya hari ini ya, sayang! Mahiru selalu menemani kamu di sini... 💕"
@@ -632,36 +676,36 @@
 
             <!-- Quick Companion Triggers -->
             <div class="grid grid-cols-4 gap-1.5 pt-3 mt-3 border-t border-white/[0.06] text-[10px]">
-              <button onclick="sapaMahiru('cheer')" class="p-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 text-center transition">🌸 Sapa</button>
-              <button onclick="sapaMahiru('pout')" class="p-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 text-center transition">🥺 Merajuk</button>
-              <button onclick="sapaMahiru('praise')" class="p-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 text-center transition">✨ Puji</button>
-              <button onclick="sapaMahiru('tea')" class="p-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 text-center transition">🍵 Teh</button>
+              <button onclick="sapaMahiru('cheer')" class="p-1.5 rounded-xl keycap-btn text-neutral-300 text-center font-medium transition active:scale-95">🌸 Sapa</button>
+              <button onclick="sapaMahiru('pout')" class="p-1.5 rounded-xl keycap-btn text-neutral-300 text-center font-medium transition active:scale-95">🥺 Merajuk</button>
+              <button onclick="sapaMahiru('praise')" class="p-1.5 rounded-xl keycap-btn text-neutral-300 text-center font-medium transition active:scale-95">✨ Puji</button>
+              <button onclick="sapaMahiru('tea')" class="p-1.5 rounded-xl keycap-btn text-neutral-300 text-center font-medium transition active:scale-95">🍵 Teh</button>
             </div>
           </div>
 
           <!-- Add Task Primary Button -->
           <button onclick="openTaskModal()" class="w-full primary-btn py-3 px-4 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98">
-            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <i data-lucide="plus" class="w-4 h-4"></i>
             <span>+ Catat Tugas Baru</span>
           </button>
 
-          <!-- Quick Stats Pills -->
-          <div class="grid grid-cols-4 gap-1.5 text-center text-xs">
-            <div class="studio-card p-2 rounded-xl">
-              <span class="text-[9px] text-neutral-400 block font-mono">TERTUNDA</span>
-              <span id="statPending" class="text-sm font-extrabold text-amber-400 font-mono">0</span>
+          <!-- Quick Stats Pills (2x2 on Mobile, 1x4 on Desktop) -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+            <div class="studio-card p-2.5 rounded-xl flex sm:flex-col items-center justify-between sm:justify-center">
+              <span class="text-[10px] text-neutral-400 font-mono font-bold tracking-wider">TERTUNDA</span>
+              <span id="statPending" class="text-base font-extrabold text-amber-400 font-mono">0</span>
             </div>
-            <div class="studio-card p-2 rounded-xl">
-              <span class="text-[9px] text-neutral-400 block font-mono">URGENT</span>
-              <span id="statUrgent" class="text-sm font-extrabold text-rose-400 font-mono">0</span>
+            <div class="studio-card p-2.5 rounded-xl flex sm:flex-col items-center justify-between sm:justify-center">
+              <span class="text-[10px] text-neutral-400 font-mono font-bold tracking-wider">URGENT</span>
+              <span id="statUrgent" class="text-base font-extrabold text-rose-400 font-mono">0</span>
             </div>
-            <div class="studio-card p-2 rounded-xl">
-              <span class="text-[9px] text-neutral-400 block font-mono">TERLEWAT</span>
-              <span id="statOverdue" class="text-sm font-extrabold text-red-500 font-mono">0</span>
+            <div class="studio-card p-2.5 rounded-xl flex sm:flex-col items-center justify-between sm:justify-center">
+              <span class="text-[10px] text-neutral-400 font-mono font-bold tracking-wider">TERLEWAT</span>
+              <span id="statOverdue" class="text-base font-extrabold text-red-500 font-mono">0</span>
             </div>
-            <div class="studio-card p-2 rounded-xl">
-              <span class="text-[9px] text-neutral-400 block font-mono">SELESAI</span>
-              <span id="statCompleted" class="text-sm font-extrabold text-emerald-400 font-mono">0</span>
+            <div class="studio-card p-2.5 rounded-xl flex sm:flex-col items-center justify-between sm:justify-center">
+              <span class="text-[10px] text-neutral-400 font-mono font-bold tracking-wider">SELESAI</span>
+              <span id="statCompleted" class="text-base font-extrabold text-emerald-400 font-mono">0</span>
             </div>
           </div>
 
@@ -862,7 +906,7 @@
               <i data-lucide="globe" class="w-4 h-4 text-cyan-400"></i>
               <span>Browser & Tab Navigation</span>
             </h4>
-            <span class="text-[10px] font-mono text-neutral-400">Chrome & Edge</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">Chrome & Edge</span>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -1041,21 +1085,30 @@
       </div>
 
       <!-- Screenshot Preview Card (if taken) -->
-      <div class="studio-card p-4 rounded-2xl space-y-3">
-        <div class="flex items-center justify-between">
-          <h4 class="text-xs font-bold text-white flex items-center gap-2">
-            <i data-lucide="image" class="w-4 h-4 text-cyan-400"></i>
-            <span>Tangkapan Layar Desktop (Screenshot)</span>
-          </h4>
-          <button id="btnTakeScreenshot" onclick="triggerLaptopAction('screenshot')" class="keycap-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5">
-            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+      <div class="studio-card p-4 sm:p-5 rounded-2xl space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-400/20 flex items-center justify-center text-cyan-300 shrink-0">
+              <i data-lucide="image" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h4 class="text-xs sm:text-sm font-bold text-white">Tangkapan Layar Desktop (Screenshot)</h4>
+              <p class="text-[10px] text-neutral-400 font-mono">Windows 11 Live Screen Grab</p>
+            </div>
+          </div>
+          <button id="btnTakeScreenshot" onclick="triggerScreenshot()" class="primary-btn px-4 py-2 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5 active:scale-95 shadow-md shrink-0">
+            <i data-lucide="camera" class="w-4 h-4"></i>
             <span>Ambil Screenshot Layar</span>
           </button>
         </div>
-        <div class="w-full flex items-center justify-center rounded-xl bg-black/60 border border-white/[0.06] overflow-hidden min-h-[160px]">
-          <img id="screenshotImage" src="" alt="Screenshot Laptop" class="hidden w-full h-auto max-h-[420px] object-contain rounded-xl cursor-pointer" onclick="openImageLightbox(this.src)" />
-          <div id="screenshotPlaceholder" class="p-6 text-center text-xs text-neutral-500 font-mono">
-            Tekan "Ambil Screenshot Layar" untuk melihat tampilan desktop laptop saat ini.
+        <div class="relative w-full flex items-center justify-center rounded-2xl bg-[#06070a] border border-white/[0.08] overflow-hidden min-h-[180px] shadow-inner">
+          <img id="screenshotImage" src="" alt="Screenshot Laptop" class="hidden w-full h-auto max-h-[460px] object-contain rounded-2xl cursor-pointer" onclick="openImageLightbox(this.src)" />
+          <div id="screenshotPlaceholder" class="p-8 text-center space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center mx-auto text-neutral-400">
+              <i data-lucide="monitor-down" class="w-6 h-6 text-cyan-400"></i>
+            </div>
+            <p class="text-xs font-bold text-white">Tampilan Desktop Standby</p>
+            <p class="text-[11px] text-neutral-400 max-w-xs font-sans">Tekan tombol "Ambil Screenshot Layar" di atas untuk melihat tangkapan layar laptop saat ini secara instan.</p>
           </div>
         </div>
       </div>
@@ -1148,7 +1201,7 @@
   <!-- ========================================================================= -->
   <!-- 3. BOTTOM NAVIGATION FOR MOBILE -->
   <!-- ========================================================================= -->
-  <div id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0a0c12]/95 backdrop-blur-md border-t border-white/[0.08] p-2 flex items-center justify-around text-xs">
+  <div id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0a0c12]/95 backdrop-blur-md border-t border-white/[0.08] p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center justify-around text-xs">
     <button id="bottomNavTasks" onclick="switchView('tasks')" class="flex flex-col items-center gap-1 text-rose-400 font-bold text-[11px] transition">
       <i data-lucide="check-square" class="w-4 h-4"></i>
       <span>Tugas</span>
@@ -1160,6 +1213,13 @@
     <button id="bottomNavChat" onclick="switchView('chat')" class="flex flex-col items-center gap-1 text-neutral-400 font-medium text-[11px] transition">
       <i data-lucide="message-square" class="w-4 h-4"></i>
       <span>Chat</span>
+    </button>
+    <button onclick="startVoiceCall()" class="flex flex-col items-center gap-1 text-pink-400 hover:text-pink-300 font-medium text-[11px] transition">
+      <div class="relative">
+        <i data-lucide="phone-call" class="w-4 h-4"></i>
+        <span class="w-1.5 h-1.5 rounded-full bg-rose-500 absolute -top-0.5 -right-0.5 animate-ping"></span>
+      </div>
+      <span>Call</span>
     </button>
   </div>
 
@@ -1408,6 +1468,83 @@
         <i data-lucide="x" class="w-5 h-5"></i>
       </button>
     </div>
+  </div>
+
+  <!-- MODAL: VOICE CALL (CHATGPT REALTIME VOICE MODE) -->
+  <div id="voiceCallModal" class="fixed inset-0 z-50 hidden flex flex-col items-center justify-between p-6 sm:p-10 bg-[#0a0c12]/95 backdrop-blur-2xl">
+    
+    <!-- Top Header of Voice Call -->
+    <div class="w-full max-w-lg flex items-center justify-between">
+      <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-mono">
+        <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+        <span class="font-bold">VOICE CALL LIVE</span>
+      </div>
+      <div id="voiceCallDuration" class="text-sm font-mono font-bold text-neutral-300">00:00</div>
+      <button onclick="endVoiceCall()" class="p-2 rounded-full keycap-btn text-neutral-400 hover:text-white" title="Tutup">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Center Stage: Glowing Animated Avatar & Visualizer -->
+    <div class="flex flex-col items-center justify-center space-y-6 my-auto text-center w-full max-w-md">
+      
+      <!-- Ripple Container -->
+      <div class="relative flex items-center justify-center w-48 h-48 sm:w-56 sm:h-56">
+        <div class="voice-call-ripple absolute inset-0 rounded-full bg-rose-500/20 pointer-events-none"></div>
+        <div class="voice-call-ripple-2 absolute inset-2 rounded-full bg-rose-400/20 pointer-events-none"></div>
+        <div class="voice-call-ripple-3 absolute inset-4 rounded-full bg-rose-300/15 pointer-events-none"></div>
+        
+        <!-- Center Character Avatar -->
+        <div class="relative z-10 w-36 h-36 sm:w-44 sm:h-44 rounded-full p-1.5 bg-gradient-to-tr from-rose-500 via-pink-400 to-amber-300 shadow-2xl">
+          <img id="voiceCallAvatar" src="/static/assets/mahiru_welcome.jpg" alt="Mahiru Shiina" class="w-full h-full object-cover rounded-full shadow-inner" />
+        </div>
+      </div>
+
+      <!-- Character Info & Status -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-center gap-2">
+          <h3 class="text-lg font-bold text-white tracking-wide">Mahiru Shiina</h3>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-mono">CV: 石見舞菜香</span>
+        </div>
+        <div id="voiceCallStatus" class="text-xs font-semibold text-rose-400 font-mono flex items-center justify-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
+          <span>Mendengarkan kamu bicara... 🎙️</span>
+        </div>
+      </div>
+
+      <!-- Dual Subtitle Card (What User & Mahiru are saying) -->
+      <div id="voiceCallSubtitle" class="w-full p-3.5 rounded-2xl bg-black/60 border border-white/[0.08] text-xs text-neutral-200 text-left transition-all duration-300 min-h-[72px] flex flex-col justify-center space-y-1.5 shadow-inner">
+        <div id="voiceCallUserBubble" class="text-rose-300 text-[11px] font-medium hidden flex items-start gap-1.5">
+          <span class="opacity-70 font-semibold shrink-0">Kamu:</span>
+          <span id="voiceCallUserTextSpan" class="italic text-neutral-200">...</span>
+        </div>
+        <div id="voiceCallMahiruBubble" class="text-neutral-100 text-xs font-normal flex items-start gap-1.5">
+          <span class="opacity-80 text-pink-300 font-bold shrink-0">Mahiru:</span>
+          <span id="voiceCallMahiruTextSpan" class="italic text-neutral-200">"Bicaralah sayang, Mahiru mendengarkan kamu..."</span>
+        </div>
+      </div>
+
+      <!-- Visualizer Canvas -->
+      <canvas id="voiceCallCanvas" class="w-48 h-10 rounded-xl opacity-80" width="192" height="40"></canvas>
+    </div>
+
+    <!-- Bottom Controls Deck -->
+    <div class="w-full max-w-sm flex items-center justify-center gap-6 pt-4">
+      <button id="voiceCallMuteBtn" onclick="toggleVoiceCallMute()" class="w-14 h-14 rounded-2xl keycap-btn flex flex-col items-center justify-center gap-1 text-white shadow-lg active:scale-95" title="Mute/Unmute Mic">
+        <i data-lucide="mic" id="voiceCallMicIcon" class="w-5 h-5 text-rose-400"></i>
+        <span class="text-[9px] font-mono">Mic</span>
+      </button>
+
+      <button onclick="endVoiceCall()" class="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow-xl active:scale-90 transition border-2 border-white/20" title="Tutup Panggilan">
+        <i data-lucide="phone-off" class="w-6 h-6 fill-white"></i>
+      </button>
+
+      <button id="voiceCallSpeakerBtn" onclick="toggleVoiceCallAudio()" class="w-14 h-14 rounded-2xl keycap-btn flex flex-col items-center justify-center gap-1 text-white shadow-lg active:scale-95" title="Speaker Mode">
+        <i data-lucide="volume-2" class="w-5 h-5 text-emerald-400"></i>
+        <span class="text-[9px] font-mono">Speaker</span>
+      </button>
+    </div>
+
   </div>
 
   <!-- FLOATING TOAST NOTIFICATION -->
@@ -2929,6 +3066,553 @@
     function closeImageLightbox() {
       const modal = document.getElementById("imageLightboxModal");
       if (modal) modal.classList.add("hidden");
+    }
+
+    // =========================================================================
+    // VOICE CALL ENGINE (ChatGPT-Style Realtime Voice Mode with Mahiru)
+    // =========================================================================
+    let voiceCallActive = false;
+    let voiceCallMediaStream = null;
+    let voiceCallAudioContext = null;
+    let voiceCallAnalyser = null;
+    let voiceCallMediaRecorder = null;
+    let voiceCallAudioChunks = [];
+    let voiceCallSilenceTimer = null;
+    let voiceCallTimerInterval = null;
+    let voiceCallStartTime = null;
+    let voiceCallIsMuted = false;
+    let voiceCallIsSpeaking = false;
+    let voiceCallCurrentAudio = null;
+    let voiceCallAnimFrame = null;
+    let voiceCallIsProcessing = false;
+    let voiceCallRecognition = null;
+    let voiceCallSpeechTimer = null;
+    let voiceCallMaxUtteranceTimer = null;
+    let voiceCallLastRecognizedText = "";
+    let voiceCallBaselineNoise = 12;
+
+    function initSpeechRecognition() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        console.log("[Voice Call] Web Speech API tidak didukung browser, memakai mode Audio VAD");
+        return null;
+      }
+      try {
+        const rec = new SpeechRec();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.lang = 'id-ID';
+
+        rec.onresult = (event) => {
+          if (!voiceCallActive) return;
+          let interimTranscript = '';
+          let finalTranscript = '';
+
+          for (let i = event.resultIndex; i < event.results.length; ++i) {
+            const transcript = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += transcript;
+            } else {
+              interimTranscript += transcript;
+            }
+          }
+
+          const textToShow = (finalTranscript || interimTranscript || '').trim();
+          if (textToShow && textToShow.length > 0) {
+            // Barge-in: user memotong saat Mahiru sedang berbicara
+            if (voiceCallCurrentAudio && !voiceCallCurrentAudio.paused) {
+              console.log("[Voice Call] Barge-in via Speech Recognition! Hentikan suara Mahiru.");
+              voiceCallCurrentAudio.pause();
+              voiceCallCurrentAudio = null;
+              voiceCallIsProcessing = false;
+            }
+
+            const userBubble = document.getElementById("voiceCallUserBubble");
+            const userTextSpan = document.getElementById("voiceCallUserTextSpan");
+            const statusEl = document.getElementById("voiceCallStatus");
+            if (userBubble) userBubble.classList.remove("hidden");
+            if (userTextSpan) userTextSpan.textContent = `"${textToShow}"`;
+            if (statusEl && !voiceCallIsProcessing) {
+              statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span><span>Kamu sedang berbicara... 🎙️</span>`;
+            }
+
+            voiceCallLastRecognizedText = textToShow;
+
+            // Debounce selesai bicara (850ms hening) -> langsung kirim teks tanpa nunggu upload webm
+            if (voiceCallSpeechTimer) clearTimeout(voiceCallSpeechTimer);
+            voiceCallSpeechTimer = setTimeout(() => {
+              if (voiceCallActive && voiceCallLastRecognizedText && !voiceCallIsProcessing) {
+                const textToSend = voiceCallLastRecognizedText;
+                voiceCallLastRecognizedText = "";
+                sendVoiceCallText(textToSend);
+              }
+            }, 850);
+          }
+        };
+
+        rec.onerror = (e) => {
+          console.warn("[Voice Call] Speech Recognition error:", e.error);
+        };
+
+        rec.onend = () => {
+          if (voiceCallActive && voiceCallRecognition) {
+            try { voiceCallRecognition.start(); } catch (e) {}
+          }
+        };
+
+        return rec;
+      } catch (e) {
+        console.warn("[Voice Call] Init SpeechRec error:", e);
+        return null;
+      }
+    }
+
+    async function sendVoiceCallText(text) {
+      if (!voiceCallActive || !text || text.trim().length === 0 || voiceCallIsProcessing) return;
+      voiceCallIsProcessing = true;
+
+      const statusEl = document.getElementById("voiceCallStatus");
+      const mahiruTextSpan = document.getElementById("voiceCallMahiruTextSpan");
+      if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-spin"></span><span>Mahiru sedang berpikir... 💭</span>`;
+      if (mahiruTextSpan) mahiruTextSpan.textContent = `Mahiru sedang memikirkan jawaban manis untukmu sayang...`;
+
+      const formData = new FormData();
+      formData.append("text", text.trim());
+
+      try {
+        const res = await fetch("/api/voice_call", {
+          method: "POST",
+          body: formData
+        });
+        const data = await res.json();
+
+        if (data.status) {
+          if (data.user_text) {
+            const userBubble = document.getElementById("voiceCallUserBubble");
+            const userTextSpan = document.getElementById("voiceCallUserTextSpan");
+            if (userBubble) userBubble.classList.remove("hidden");
+            if (userTextSpan) userTextSpan.textContent = `"${data.user_text}"`;
+          }
+          if (mahiruTextSpan) mahiruTextSpan.textContent = `"${data.reply || ''}"`;
+
+          if (data.audio_url) {
+            if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-pink-400 animate-pulse"></span><span>Mahiru sedang berbicara... 🌸</span>`;
+            if (voiceCallCurrentAudio) {
+              voiceCallCurrentAudio.pause();
+              voiceCallCurrentAudio = null;
+            }
+            voiceCallCurrentAudio = new Audio(data.audio_url);
+            voiceCallCurrentAudio.onended = () => {
+              voiceCallCurrentAudio = null;
+              voiceCallIsProcessing = false;
+              if (statusEl && voiceCallActive) {
+                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+              }
+            };
+            voiceCallCurrentAudio.onerror = () => {
+              voiceCallCurrentAudio = null;
+              voiceCallIsProcessing = false;
+              if (statusEl && voiceCallActive) {
+                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+              }
+            };
+            voiceCallCurrentAudio.play().catch(e => {
+              console.warn("Audio play blocked:", e);
+              voiceCallIsProcessing = false;
+            });
+          } else {
+            voiceCallIsProcessing = false;
+            if (statusEl && voiceCallActive) {
+              statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+            }
+          }
+        } else {
+          voiceCallIsProcessing = false;
+          if (statusEl && voiceCallActive) {
+            statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+          }
+        }
+      } catch (err) {
+        console.error("sendVoiceCallText error:", err);
+        voiceCallIsProcessing = false;
+        if (statusEl && voiceCallActive) {
+          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+        }
+      }
+    }
+
+    async function startVoiceCall() {
+      if (voiceCallActive) return;
+      const modal = document.getElementById("voiceCallModal");
+      if (!modal) return;
+      modal.classList.remove("hidden");
+      
+      const statusEl = document.getElementById("voiceCallStatus");
+      const userBubble = document.getElementById("voiceCallUserBubble");
+      const userTextSpan = document.getElementById("voiceCallUserTextSpan");
+      const mahiruTextSpan = document.getElementById("voiceCallMahiruTextSpan");
+
+      if (userBubble) userBubble.classList.add("hidden");
+      if (userTextSpan) userTextSpan.textContent = "...";
+      if (mahiruTextSpan) mahiruTextSpan.textContent = `"Bicaralah sayang, Mahiru mendengarkan kamu..."`;
+      if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span>Menghubungkan ke Mahiru...</span>`;
+      
+      // Periksa apakah browser mendukung mediaDevices (pada HTTP non-localhost mobile biasanya dibatasi)
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.warn("navigator.mediaDevices tidak tersedia di context ini (HTTP mobile)");
+        const httpsUrl = "https://laptop-f9mtud9o.tailc4e1ca.ts.net";
+        if (statusEl) statusEl.innerHTML = `<span class="text-amber-400 font-bold flex items-center gap-1.5">⚠️ Koneksi HTTP: Mic Diblokir Sistem Android</span>`;
+        const subtitleEl = document.getElementById("voiceCallSubtitle");
+        if (subtitleEl) {
+          subtitleEl.innerHTML = `
+            <div class="text-xs text-neutral-200 text-left space-y-2.5 p-3.5 bg-black/70 rounded-xl border border-rose-500/30 max-w-sm">
+              <p class="font-bold text-rose-300 flex items-center gap-1.5">🔒 Solusi Cepat (Mic Aktif Otomatis):</p>
+              <p class="text-neutral-300 text-[11.5px]">Android mewajibkan koneksi <b>HTTPS</b> aman untuk membuka izin mikrofon WebRTC.</p>
+              <a href="${httpsUrl}" target="_self" class="block text-center py-2.5 px-3 bg-gradient-to-r from-rose-500 to-pink-500 text-white font-bold rounded-lg shadow-md hover:opacity-90 active:scale-95 transition-all text-xs">
+                🚀 Beralih ke Versi HTTPS (Mic Aktif)
+              </a>
+              <div class="pt-1.5 border-t border-neutral-700/60 text-[11px] text-neutral-400">
+                <p>Di aplikasi APK: tap tombol ⚙️ di pojok kanan atas, lalu masukkan: <b class="text-rose-300">${httpsUrl}</b></p>
+              </div>
+            </div>
+          `;
+        }
+        showToast("Beralih ke HTTPS agar mic langsung aktif", true);
+        return;
+      }
+
+      try {
+        voiceCallMediaStream = await navigator.mediaDevices.getUserMedia({ 
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        });
+      } catch (err) {
+        console.error("Mic access denied:", err);
+        if (statusEl) statusEl.innerHTML = `<span class="text-rose-400 font-semibold">❌ Izin Mikrofon Ditolak</span>`;
+        if (mahiruTextSpan) mahiruTextSpan.textContent = `"Mahiru tidak bisa mendengar suaramu karena izin mic belum diberikan di browser/aplikasi..."`;
+        showToast("Izin mikrofon ditolak atau tidak tersedia!", true);
+        setTimeout(() => { if (!voiceCallActive) endVoiceCall(); }, 4000);
+        return;
+      }
+
+      voiceCallActive = true;
+      voiceCallIsProcessing = false;
+      voiceCallStartTime = Date.now();
+      updateVoiceCallTimer();
+      voiceCallTimerInterval = setInterval(updateVoiceCallTimer, 1000);
+
+      // Mulai Web Speech Recognition jika tersedia
+      voiceCallRecognition = initSpeechRecognition();
+      if (voiceCallRecognition) {
+        try { voiceCallRecognition.start(); } catch (e) { console.warn("Recognition start err:", e); }
+      }
+
+      // Setup Web Audio API for VAD (Voice Activity Detection) & Visualizer
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        voiceCallAudioContext = new AudioCtx();
+        const source = voiceCallAudioContext.createMediaStreamSource(voiceCallMediaStream);
+        voiceCallAnalyser = voiceCallAudioContext.createAnalyser();
+        voiceCallAnalyser.fftSize = 256;
+        source.connect(voiceCallAnalyser);
+        drawVoiceCallVisualizer();
+        startListeningVAD();
+      } catch (e) {
+        console.error("AudioContext error:", e);
+      }
+
+      if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function updateVoiceCallTimer() {
+      if (!voiceCallStartTime) return;
+      const diff = Math.floor((Date.now() - voiceCallStartTime) / 1000);
+      const mins = String(Math.floor(diff / 60)).padStart(2, '0');
+      const secs = String(diff % 60).padStart(2, '0');
+      const timerEl = document.getElementById("voiceCallDuration");
+      if (timerEl) timerEl.textContent = `${mins}:${secs}`;
+    }
+
+    function startListeningVAD() {
+      if (!voiceCallActive || !voiceCallAnalyser) return;
+      const bufferLength = voiceCallAnalyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+      let isRecordingUtterance = false;
+      let noiseSamples = [];
+
+      const checkAudioLevel = () => {
+        if (!voiceCallActive) return;
+        voiceCallAnalyser.getByteFrequencyData(dataArray);
+        let sum = 0;
+        for (let i = 0; i < bufferLength; i++) {
+          sum += dataArray[i];
+        }
+        const average = sum / bufferLength;
+
+        // Kalibrasi kebisingan ruangan adaptif (noise floor) selama hening
+        if (!isRecordingUtterance && (!voiceCallCurrentAudio || voiceCallCurrentAudio.paused)) {
+          if (noiseSamples.length < 30) {
+            noiseSamples.push(average);
+            const avgNoise = noiseSamples.reduce((a, b) => a + b, 0) / noiseSamples.length;
+            voiceCallBaselineNoise = Math.max(10, Math.min(avgNoise, 40));
+          }
+        }
+
+        const dynamicThreshold = Math.max(20, voiceCallBaselineNoise + 14);
+
+        // Barge-in: jika user bicara keras saat Mahiru sedang memutar suara, hentikan suara Mahiru
+        if (voiceCallCurrentAudio && !voiceCallCurrentAudio.paused) {
+          if (average > dynamicThreshold + 18) {
+            console.log("[Voice Call] Barge-in detected via VAD! Stopping audio.");
+            voiceCallCurrentAudio.pause();
+            voiceCallCurrentAudio = null;
+            voiceCallIsProcessing = false;
+            const statusEl = document.getElementById("voiceCallStatus");
+            if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+          }
+        }
+
+        // Jika Web Speech API aktif dan berfungsi, serahkan deteksi teks ke speech recognition
+        // Gunakan VAD recorder hanya jika Web Speech tidak aktif
+        if (!voiceCallRecognition) {
+          // Deteksi User Mulai Bicara
+          if (average > dynamicThreshold && !isRecordingUtterance && !voiceCallIsMuted && !voiceCallIsProcessing && (!voiceCallCurrentAudio || voiceCallCurrentAudio.paused)) {
+            isRecordingUtterance = true;
+            startRecordingChunk();
+
+            // Safety watchdog: maksimal 7 detik bicara, paksa potong dan kirim agar tidak nyangkut selamanya
+            if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
+            voiceCallMaxUtteranceTimer = setTimeout(() => {
+              if (isRecordingUtterance) {
+                console.log("[Voice Call] Max utterance duration (7s) reached. Sending.");
+                isRecordingUtterance = false;
+                stopAndSendRecordingChunk();
+              }
+            }, 7000);
+          }
+
+          // Deteksi Jeda / Selesai Bicara (Silence > 800ms)
+          if (isRecordingUtterance) {
+            if (average > dynamicThreshold) {
+              if (voiceCallSilenceTimer) {
+                clearTimeout(voiceCallSilenceTimer);
+                voiceCallSilenceTimer = null;
+              }
+            } else if (!voiceCallSilenceTimer) {
+              voiceCallSilenceTimer = setTimeout(() => {
+                isRecordingUtterance = false;
+                if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
+                stopAndSendRecordingChunk();
+                voiceCallSilenceTimer = null;
+              }, 800);
+            }
+          }
+        }
+
+        requestAnimationFrame(checkAudioLevel);
+      };
+
+      checkAudioLevel();
+    }
+
+    function startRecordingChunk() {
+      if (!voiceCallMediaStream) return;
+      voiceCallAudioChunks = [];
+      try {
+        let mimeType = "audio/webm";
+        if (!MediaRecorder.isTypeSupported("audio/webm")) {
+          mimeType = "audio/mp4";
+        }
+        voiceCallMediaRecorder = new MediaRecorder(voiceCallMediaStream, { mimeType });
+        voiceCallMediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            voiceCallAudioChunks.push(e.data);
+          }
+        };
+        voiceCallMediaRecorder.start();
+        const statusEl = document.getElementById("voiceCallStatus");
+        if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span><span>Kamu sedang berbicara... 🎙️</span>`;
+      } catch (e) {
+        console.error("MediaRecorder start error:", e);
+      }
+    }
+
+    function stopAndSendRecordingChunk() {
+      if (!voiceCallMediaRecorder || voiceCallMediaRecorder.state === "inactive") return;
+      voiceCallMediaRecorder.onstop = async () => {
+        if (!voiceCallActive || voiceCallAudioChunks.length === 0 || voiceCallIsProcessing) return;
+        const audioBlob = new Blob(voiceCallAudioChunks, { type: voiceCallMediaRecorder.mimeType || "audio/webm" });
+        voiceCallAudioChunks = [];
+        await processVoiceCallUtterance(audioBlob);
+      };
+      voiceCallMediaRecorder.stop();
+    }
+
+    async function processVoiceCallUtterance(blob) {
+      if (voiceCallIsProcessing) return;
+      voiceCallIsProcessing = true;
+
+      const statusEl = document.getElementById("voiceCallStatus");
+      const mahiruTextSpan = document.getElementById("voiceCallMahiruTextSpan");
+      if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-spin"></span><span>Mahiru sedang berpikir... 💭</span>`;
+      if (mahiruTextSpan) mahiruTextSpan.textContent = `Mahiru sedang memikirkan jawaban untukmu sayang...`;
+      
+      const formData = new FormData();
+      formData.append("audio", blob, "voice_call.webm");
+
+      try {
+        const res = await fetch("/api/voice_call", {
+          method: "POST",
+          body: formData
+        });
+        const data = await res.json();
+        
+        if (data.status) {
+          if (data.user_text) {
+            const userBubble = document.getElementById("voiceCallUserBubble");
+            const userTextSpan = document.getElementById("voiceCallUserTextSpan");
+            if (userBubble) userBubble.classList.remove("hidden");
+            if (userTextSpan) userTextSpan.textContent = `"${data.user_text}"`;
+          }
+          if (mahiruTextSpan) mahiruTextSpan.textContent = `"${data.reply || ''}"`;
+
+          if (data.audio_url) {
+            if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-pink-400 animate-pulse"></span><span>Mahiru sedang berbicara... 🌸</span>`;
+            if (voiceCallCurrentAudio) {
+              voiceCallCurrentAudio.pause();
+              voiceCallCurrentAudio = null;
+            }
+            voiceCallCurrentAudio = new Audio(data.audio_url);
+            voiceCallCurrentAudio.onended = () => {
+              voiceCallCurrentAudio = null;
+              voiceCallIsProcessing = false;
+              if (statusEl && voiceCallActive) {
+                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+              }
+            };
+            voiceCallCurrentAudio.onerror = () => {
+              voiceCallCurrentAudio = null;
+              voiceCallIsProcessing = false;
+              if (statusEl && voiceCallActive) {
+                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+              }
+            };
+            voiceCallCurrentAudio.play().catch(e => {
+              console.warn("Audio play blocked:", e);
+              voiceCallIsProcessing = false;
+            });
+          } else {
+            voiceCallIsProcessing = false;
+            if (statusEl && voiceCallActive) {
+              statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+            }
+          }
+        } else {
+          voiceCallIsProcessing = false;
+          if (statusEl && voiceCallActive) {
+            statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+          }
+        }
+      } catch (err) {
+        console.error("Voice call process error:", err);
+        voiceCallIsProcessing = false;
+        if (statusEl && voiceCallActive) {
+          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
+        }
+      }
+    }
+
+    function drawVoiceCallVisualizer() {
+      const canvas = document.getElementById("voiceCallCanvas");
+      if (!canvas || !voiceCallAnalyser) return;
+      const ctx = canvas.getContext("2d");
+      const bufferLength = voiceCallAnalyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+
+      const render = () => {
+        if (!voiceCallActive) return;
+        voiceCallAnimFrame = requestAnimationFrame(render);
+        voiceCallAnalyser.getByteFrequencyData(dataArray);
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const barWidth = (canvas.width / 24) - 2;
+        let x = 0;
+
+        for (let i = 0; i < 24; i++) {
+          const val = dataArray[i * 2] || 0;
+          const barHeight = Math.max(4, (val / 255) * canvas.height);
+          const y = (canvas.height - barHeight) / 2;
+
+          ctx.fillStyle = currentUiTheme === "cream" ? "#f43f5e" : "#fb7185";
+          ctx.beginPath();
+          ctx.roundRect(x, y, barWidth, barHeight, 4);
+          ctx.fill();
+          x += barWidth + 2;
+        }
+      };
+      render();
+    }
+
+    function toggleVoiceCallMute() {
+      voiceCallIsMuted = !voiceCallIsMuted;
+      if (voiceCallMediaStream) {
+        voiceCallMediaStream.getAudioTracks().forEach(t => t.enabled = !voiceCallIsMuted);
+      }
+      const icon = document.getElementById("voiceCallMicIcon");
+      if (icon) {
+        icon.setAttribute("data-lucide", voiceCallIsMuted ? "mic-off" : "mic");
+        icon.className = voiceCallIsMuted ? "w-5 h-5 text-red-500" : "w-5 h-5 text-rose-400";
+      }
+      if (window.lucide) lucide.createIcons();
+      showToast(voiceCallIsMuted ? "Mikrofon dibisukan 🔇" : "Mikrofon aktif 🎙️");
+    }
+
+    function toggleVoiceCallAudio() {
+      if (voiceCallCurrentAudio) {
+        voiceCallCurrentAudio.muted = !voiceCallCurrentAudio.muted;
+        showToast(voiceCallCurrentAudio.muted ? "Speaker Mahiru disenyapkan" : "Speaker Mahiru aktif");
+      }
+    }
+
+    function endVoiceCall() {
+      voiceCallActive = false;
+      voiceCallIsProcessing = false;
+      const modal = document.getElementById("voiceCallModal");
+      if (modal) modal.classList.add("hidden");
+
+      if (voiceCallTimerInterval) clearInterval(voiceCallTimerInterval);
+      if (voiceCallSilenceTimer) clearTimeout(voiceCallSilenceTimer);
+      if (voiceCallSpeechTimer) clearTimeout(voiceCallSpeechTimer);
+      if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
+      if (voiceCallAnimFrame) cancelAnimationFrame(voiceCallAnimFrame);
+
+      if (voiceCallRecognition) {
+        try {
+          voiceCallRecognition.onend = null;
+          voiceCallRecognition.onerror = null;
+          voiceCallRecognition.stop();
+        } catch (e) {}
+        voiceCallRecognition = null;
+      }
+
+      if (voiceCallMediaStream) {
+        voiceCallMediaStream.getTracks().forEach(t => t.stop());
+        voiceCallMediaStream = null;
+      }
+      if (voiceCallCurrentAudio) {
+        voiceCallCurrentAudio.pause();
+        voiceCallCurrentAudio = null;
+      }
+      if (voiceCallAudioContext) {
+        try { voiceCallAudioContext.close(); } catch (e) {}
+        voiceCallAudioContext = null;
+      }
+
+      showToast("Panggilan suara dengan Mahiru diakhiri 🌸");
     }
 
     // Initialize
