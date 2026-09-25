@@ -66,6 +66,9 @@ class CameraManager:
 
 camera_mgr = CameraManager()
 
+_ringing_active = False
+_ringing_thread = None
+
 def capture_camera_frame_bytes(size: str = "640x480") -> Optional[bytes]:
     """Capture a single frame from the laptop webcam using ffmpeg directshow with clean process killing."""
     camera_mgr.stop_stream()
@@ -127,6 +130,33 @@ VK_MEDIA_NEXT_TRACK = 0xB0
 VK_MEDIA_PREV_TRACK = 0xB1
 VK_MEDIA_PLAY_PAUSE = 0xB3
 
+alt_tab_is_held = False
+alt_tab_cycle_thread = None
+alt_tab_stop_event = threading.Event()
+
+def _run_alt_tab_cycle():
+    global alt_tab_is_held
+    user32.keybd_event(VK_MENU, 0, 0, 0)
+    alt_tab_is_held = True
+    time.sleep(0.04)
+    press_vk(VK_TAB)
+    
+    # Jeda awal 500ms agar tap biasa tidak langsung lompat 2x
+    for _ in range(10):
+        if alt_tab_stop_event.is_set():
+            break
+        time.sleep(0.05)
+        
+    while not alt_tab_stop_event.is_set():
+        press_vk(VK_TAB)
+        for _ in range(8): # Langkah tab setiap ~400ms
+            if alt_tab_stop_event.is_set():
+                break
+            time.sleep(0.05)
+            
+    user32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
+    alt_tab_is_held = False
+
 def press_vk(code: int, times: int = 1):
     for _ in range(times):
         user32.keybd_event(code, 0, 0, 0)
@@ -142,6 +172,41 @@ def press_combination(*keys):
     for k in reversed(keys):
         user32.keybd_event(k, 0, KEYEVENTF_KEYUP, 0)
         time.sleep(0.02)
+
+def activate_window_safely(hwnd: int) -> bool:
+    if not hwnd or not user32.IsWindow(hwnd):
+        return False
+    try:
+        # Hanya restore jika posisi jendela sedang di-minimize (IsIconic)
+        # JANGAN gunakan SW_RESTORE jika jendela sudah Maximized agar tidak Restore Down!
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, 9) # SW_RESTORE
+            time.sleep(0.05)
+        user32.SetForegroundWindow(hwnd)
+        return True
+    except Exception:
+        return False
+
+def find_powerpoint_windows():
+    slideshow_hwnd = None
+    editor_hwnd = None
+    WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_int, ctypes.c_int)
+    def enum_cb(h, l):
+        nonlocal slideshow_hwnd, editor_hwnd
+        if user32.IsWindowVisible(h):
+            cbuff = ctypes.create_unicode_buffer(256)
+            user32.GetClassNameW(h, cbuff, 256)
+            cname = cbuff.value
+            buff = ctypes.create_unicode_buffer(512)
+            user32.GetWindowTextW(h, buff, 512)
+            title = buff.value.lower()
+            if cname == "screenClass" or "powerpoint slide show" in title or "peragaan slide powerpoint" in title:
+                slideshow_hwnd = h
+            elif cname == "PPTFrameClass" or "powerpoint" in title:
+                editor_hwnd = h
+        return True
+    user32.EnumWindows(WNDENUMPROC(enum_cb), 0)
+    return slideshow_hwnd, editor_hwnd
 
 def focus_window_by_title(query: str) -> bool:
     q = query.lower().strip()
@@ -161,10 +226,7 @@ def focus_window_by_title(query: str) -> bool:
         return True
     user32.EnumWindows(WNDENUMPROC(enum_cb), 0)
     if target_hwnd:
-        user32.ShowWindow(target_hwnd, 9) # SW_RESTORE
-        time.sleep(0.05)
-        user32.SetForegroundWindow(target_hwnd)
-        return True
+        return activate_window_safely(target_hwnd)
     return False
 
 def switch_to_tab_or_window(target: str, fullscreen_after: bool = False) -> str:
@@ -200,7 +262,7 @@ def switch_to_tab_or_window(target: str, fullscreen_after: bool = False) -> str:
             
     if fullscreen_after:
         time.sleep(0.4)
-        if "canva" in target_clean:
+        if "canva" in clean_target:
             # Canva Present / Full Screen shortcut is Ctrl + Alt + P
             press_combination(VK_CONTROL, VK_MENU, 0x50)
             return f"Canva sudah Mahiru buka dan langsung Full Screen Presentasi (Ctrl+Alt+P) ya sayang! 🎨✨"
@@ -232,41 +294,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 0. Initialize GPT-SoVITS Engine (Mahiru Shiina v2 Fine-Tuned)
-gpt_sovits_ready = False
-try:
-    from gpt_sovits_engine import synthesize_voice as gpt_sovits_synthesize
-    gpt_sovits_ready = True
-    print("🌸 [Mahiru Agent] GPT-SoVITS v2 Engine (Mahiru Shiina / CV: Manaka Iwami) SIAP!")
-except Exception as e:
-    print("⚠️ [Mahiru Agent] GPT-SoVITS engine note:", e)
-
-# 1. Initialize OmniVoice (Zero-Shot Voice Cloning)
-omnivoice_model = None
-omnivoice_prompt = None
-OMNIVOICE_PROMPT_PATH = os.path.join(MODEL_DIR, "mahiru_prompt_6s.wav")
-OMNIVOICE_REF_TEXT = "それはもちろんあまねくんが選んでくれたものですから心配しなくても大切にしますよ。"
-
-try:
-    if os.path.exists(OMNIVOICE_PROMPT_PATH):
-        import torch
-        from omnivoice import OmniVoice
-        print("🌸 [Mahiru Agent] Memuat model OmniVoice ke GPU RTX 3050...")
-        omnivoice_model = OmniVoice.from_pretrained(
-            "k2-fsa/OmniVoice",
-            device_map="cuda:0",
-            dtype=torch.float16
-        )
-        omnivoice_prompt = omnivoice_model.create_voice_clone_prompt(
-            ref_audio=OMNIVOICE_PROMPT_PATH,
-            ref_text=OMNIVOICE_REF_TEXT,
-            preprocess_prompt=False
-        )
-        print("🌸 [Mahiru Agent] OmniVoice Zero-Shot Voice Cloning (Shiina Mahiru / CV: Manaka Iwami) SIAP!")
-except Exception as e:
-    print("⚠️ [Mahiru Agent] OmniVoice init note:", e)
-
-# 2. Initialize RVC Converter as fallback
+# 1. Initialize RVC Converter (Mahiru Shiina v2 Fine-Tuned 300 Epochs, CV: Manaka Iwami)
 rvc_converter = None
 try:
     if os.path.exists(RMVPE_PATH) and os.path.exists(MODEL_PATH):
@@ -278,14 +306,19 @@ try:
             pitch_algo="rmvpe+",
             pitch_lvl=0,
             file_index=INDEX_PATH if os.path.exists(INDEX_PATH) else "",
-            index_influence=0.75,
+            index_influence=0.85,
             respiration_median_filtering=3,
             envelope_ratio=0.25,
             consonant_breath_protection=0.33
         )
-        print("🌸 [Mahiru Agent] RVC Model (300 Epochs) loaded on GPU RTX 3050!")
+        print("🌸 [Mahiru Agent] RVC Model Mahiru Shiina (300 Epochs / CV: Manaka Iwami) SIAP di GPU RTX 3050!")
 except Exception as e:
     print("⚠️ [Mahiru Agent] RVC init note:", e)
+
+# OmniVoice dinonaktifkan agar 100% VRAM RTX 3050 fokus pada RVC (mencegah suara robot/berat & error CUDA launch failure)
+omnivoice_model = None
+omnivoice_prompt = None
+gpt_sovits_ready = False
 
 class ActionRequest(BaseModel):
     action: str
@@ -320,6 +353,7 @@ def get_status():
 
 @app.post("/action")
 def execute_action(req: ActionRequest):
+    global _ringing_active, _ringing_thread, alt_tab_is_held, alt_tab_cycle_thread, alt_tab_stop_event
     act = req.action.lower().strip()
     param = (req.param or "").strip()
     print(f"🌸 [Mahiru Agent] Menerima aksi: '{act}' dengan parameter: '{param}'")
@@ -497,19 +531,78 @@ def execute_action(req: ActionRequest):
     elif act in ("prev_tab", "tab_prev", "tab_mundur"):
         press_combination(VK_CONTROL, VK_SHIFT, VK_TAB)
         return {"status": True, "action": "prev_tab", "message": "Pindah ke tab browser sebelumnya (Ctrl+Shift+Tab) berhasil sayang! 📑⬅️"}
+    elif act in ("alt_tab_press", "alt_tab_start", "alt_tab_hold"):
+        alt_tab_stop_event.set()
+        if alt_tab_cycle_thread and alt_tab_cycle_thread.is_alive():
+            alt_tab_cycle_thread.join(timeout=0.3)
+        alt_tab_stop_event.clear()
+        alt_tab_cycle_thread = threading.Thread(target=_run_alt_tab_cycle, daemon=True)
+        alt_tab_cycle_thread.start()
+        return {"status": True, "action": "alt_tab_press", "holding": True, "message": "Alt+Tab aktif dan berputar... 🔄"}
+    elif act in ("alt_tab_step", "alt_tab_next"):
+        if not alt_tab_is_held:
+            user32.keybd_event(VK_MENU, 0, 0, 0)
+            alt_tab_is_held = True
+            time.sleep(0.04)
+        press_vk(VK_TAB)
+        return {"status": True, "action": "alt_tab_step", "holding": True, "message": "Pindah ke jendela berikutnya 🔄"}
+    elif act in ("alt_tab_release", "alt_tab_stop", "alt_tab_up"):
+        alt_tab_stop_event.set()
+        if alt_tab_cycle_thread and alt_tab_cycle_thread.is_alive():
+            alt_tab_cycle_thread.join(timeout=0.4)
+        if alt_tab_is_held:
+            user32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
+            alt_tab_is_held = False
+        return {"status": True, "action": "alt_tab_release", "holding": False, "message": "Jendela terpilih sudah Mahiru aktifkan! ✨"}
+    elif act in ("alt_tab_steps", "alt_tab_n"):
+        steps = 1
+        try:
+            steps = max(1, int(param))
+        except Exception:
+            steps = 1
+        user32.keybd_event(VK_MENU, 0, 0, 0)
+        time.sleep(0.05)
+        for _ in range(steps):
+            press_vk(VK_TAB)
+            time.sleep(0.12)
+        user32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
+        return {"status": True, "action": "alt_tab_steps", "steps": steps, "message": f"Alt+Tab {steps} kali berhasil sayang! 🔄"}
     elif act in ("alt_tab", "switch_app", "ganti_jendela"):
-        press_combination(VK_MENU, VK_TAB)
-        return {"status": True, "action": "alt_tab", "message": "Ganti aplikasi / jendela (Alt+Tab) berhasil sayang! 🔄"}
+        p = (param or "").strip()
+        if p and not p.isdigit():
+            msg = switch_to_tab_or_window(p)
+            return {"status": True, "action": "switch_window", "message": msg}
+        elif p and p.isdigit():
+            steps = int(p)
+            user32.keybd_event(VK_MENU, 0, 0, 0)
+            time.sleep(0.05)
+            for _ in range(steps):
+                press_vk(VK_TAB)
+                time.sleep(0.12)
+            user32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
+            return {"status": True, "action": "alt_tab_steps", "steps": steps, "message": f"Alt+Tab {steps} kali berhasil sayang! 🔄"}
+        else:
+            press_combination(VK_MENU, VK_TAB)
+            return {"status": True, "action": "alt_tab", "message": "Ganti aplikasi / jendela (Alt+Tab) berhasil sayang! 🔄"}
 
-    # 5.0.1. Mode Layar Penuh (Fullscreen & Exit)
+    # 5.0.1. Mode Layar Penuh (Fullscreen & Exit & Esc)
     elif act in ("fullscreen", "full_screen", "layar_penuh"):
         sub_act = (param or "").lower().strip()
         if sub_act in ("yt", "youtube", "video"):
             press_vk(VK_F)
             return {"status": True, "action": "fullscreen", "message": "Mode layar penuh video YouTube (F) diaktifkan sayang! 📺✨"}
         elif sub_act in ("ppt", "powerpoint", "slide", "slideshow"):
-            press_vk(VK_F5)
-            return {"status": True, "action": "fullscreen", "message": "Slide Show PowerPoint (F5) dimulai sayang! 📽️✨"}
+            slideshow_hwnd, editor_hwnd = find_powerpoint_windows()
+            if slideshow_hwnd:
+                activate_window_safely(slideshow_hwnd)
+                return {"status": True, "action": "fullscreen", "message": "Slide Show PowerPoint sudah aktif sayang! 📽️✨"}
+            elif editor_hwnd:
+                activate_window_safely(editor_hwnd)
+                time.sleep(0.08)
+                press_vk(VK_F5)
+                return {"status": True, "action": "fullscreen", "message": "Slide Show PowerPoint (F5) dimulai sayang! 📽️✨"}
+            else:
+                return {"status": False, "action": "fullscreen", "message": "Jendela PowerPoint tidak ditemukan sayang."}
         else:
             press_vk(VK_F11)
             return {"status": True, "action": "fullscreen", "message": "Mode layar penuh (F11) diaktifkan sayang! 🖥️✨"}
@@ -517,19 +610,53 @@ def execute_action(req: ActionRequest):
         press_vk(VK_F)
         return {"status": True, "action": "fullscreen_video", "message": "Mode layar penuh video (Tombol F) sudah ditekan sayang! 📺✨"}
     elif act in ("exit_fullscreen", "keluar_fullscreen", "esc", "escape"):
+        slideshow_hwnd, editor_hwnd = find_powerpoint_windows()
+        if slideshow_hwnd:
+            activate_window_safely(slideshow_hwnd)
+            time.sleep(0.02)
         press_vk(VK_ESCAPE)
-        return {"status": True, "action": "exit_fullscreen", "message": "Keluar dari layar penuh (Esc) berhasil sayang! 🖥️"}
+        return {"status": True, "action": "esc", "message": "Tombol Esc berhasil ditekan sayang! 🖥️"}
 
     # 5.0.2. Navigasi Presentasi PowerPoint (PPT)
-    elif act in ("next_slide", "next_ppt", "slide_next", "maju_ppt"):
+    elif act in ("next_slide", "next_ppt", "slide_next", "maju_ppt", "ppt_next"):
+        slideshow_hwnd, editor_hwnd = find_powerpoint_windows()
+        if slideshow_hwnd:
+            activate_window_safely(slideshow_hwnd)
+            time.sleep(0.02)
+        elif editor_hwnd:
+            activate_window_safely(editor_hwnd)
+            time.sleep(0.02)
         press_vk(VK_RIGHT)
         return {"status": True, "action": "next_slide", "message": "Slide presentasi berikutnya (Next Slide) berhasil sayang! ⏭️📊"}
-    elif act in ("prev_slide", "prev_ppt", "slide_prev", "mundur_ppt"):
+    elif act in ("prev_slide", "prev_ppt", "slide_prev", "mundur_ppt", "ppt_prev"):
+        slideshow_hwnd, editor_hwnd = find_powerpoint_windows()
+        if slideshow_hwnd:
+            activate_window_safely(slideshow_hwnd)
+            time.sleep(0.02)
+        elif editor_hwnd:
+            activate_window_safely(editor_hwnd)
+            time.sleep(0.02)
         press_vk(VK_LEFT)
         return {"status": True, "action": "prev_slide", "message": "Slide presentasi sebelumnya (Prev Slide) berhasil sayang! ⏮️📊"}
-    elif act in ("start_ppt", "slideshow", "mulai_ppt"):
-        press_vk(VK_F5)
-        return {"status": True, "action": "start_ppt", "message": "Slide Show PowerPoint (F5) sudah Mahiru mulai sayang! 📽️✨"}
+    elif act in ("start_ppt", "slideshow", "mulai_ppt", "ppt_start", "slide_start"):
+        slideshow_hwnd, editor_hwnd = find_powerpoint_windows()
+        if slideshow_hwnd:
+            activate_window_safely(slideshow_hwnd)
+            return {"status": True, "action": "start_ppt", "message": "Slide Show PowerPoint sudah berjalan dan difokuskan sayang! 📽️✨"}
+        elif editor_hwnd:
+            activate_window_safely(editor_hwnd)
+            time.sleep(0.1)
+            press_vk(VK_F5)
+            return {"status": True, "action": "start_ppt", "message": "Slide Show PowerPoint (F5) sudah Mahiru mulai sayang! 📽️✨"}
+        else:
+            subprocess.Popen("start powerpnt", shell=True)
+            time.sleep(1.5)
+            slideshow_hwnd, editor_hwnd = find_powerpoint_windows()
+            if editor_hwnd:
+                activate_window_safely(editor_hwnd)
+                time.sleep(0.1)
+                press_vk(VK_F5)
+            return {"status": True, "action": "start_ppt", "message": "PowerPoint dibuka dan disiapkan untuk presentasi ya sayang! 📽️"}
 
     # 5.0.3. Smart Window & Tab Switcher (e.g. Canva, YouTube, Chrome)
     elif act in ("switch_window", "focus_tab", "switch_tab", "focus_window"):
@@ -666,6 +793,56 @@ def execute_action(req: ActionRequest):
             }
         except Exception as e:
             return {"status": False, "message": f"Gagal memutar Spotify: {e}"}
+
+    # 7.1. Fitur Ringing Laptop (Alarm Pencarian Laptop Saling Mengontrol)
+    elif act in ("ring_laptop", "ring", "alarm_laptop", "cari_laptop", "bunyikan_laptop"):
+        _ringing_active = True
+        
+        # 1. Set volume Windows ke 100%
+        press_vk(VK_VOLUME_UP, times=50)
+        
+        # 2. Putar nada dering Windows resmi secara looping selama 45 detik
+        def _ring_worker():
+            global _ringing_active
+            import winsound
+            ring_sound = r"C:\Windows\Media\Ring01.wav"
+            if not os.path.exists(ring_sound):
+                ring_sound = r"C:\Windows\Media\Alarm01.wav"
+            try:
+                winsound.PlaySound(ring_sound, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP)
+            except Exception as e:
+                print(f"[Ringing Laptop Error]: {e}")
+            end_time = time.time() + 45
+            while _ringing_active and time.time() < end_time:
+                time.sleep(0.5)
+            _ringing_active = False
+            try:
+                winsound.PlaySound(None, winsound.SND_PURGE)
+            except Exception:
+                pass
+
+        if not _ringing_thread or not _ringing_thread.is_alive():
+            _ringing_thread = threading.Thread(target=_ring_worker, daemon=True)
+            _ringing_thread.start()
+
+        return {
+            "status": True,
+            "action": "ring_laptop",
+            "message": "Laptop sekarang sedang berdering keras dengan volume maksimal! 🔔📢 Segera temukan laptopmu ya Ferdinand-kun~ Bilang 'stop alarm' jika sudah ketemu!"
+        }
+
+    elif act in ("stop_ring_laptop", "stop_ring", "stop_alarm", "mati_alarm", "diam_laptop"):
+        _ringing_active = False
+        try:
+            import winsound
+            winsound.PlaySound(None, winsound.SND_PURGE)
+        except Exception:
+            pass
+        return {
+            "status": True,
+            "action": "stop_ring_laptop",
+            "message": "Alarm dering laptop sudah Mahiru matikan ya Ferdinand-kun! 🔕✨"
+        }
 
     # 8. Kontrol Layar & Daya (Gelapkan Layar / Display Off vs Sleep)
     elif act in ("screen_off", "gelapkan_layar", "matiin_layar", "display_off"):
@@ -834,6 +1011,23 @@ WshShell.SendKeys "~"
     else:
         raise HTTPException(status_code=400, detail=f"Action '{act}' tidak dikenal")
 
+@app.get("/api/windows")
+def get_windows_list():
+    windows = []
+    WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_int, ctypes.c_int)
+    def enum_cb(hwnd, lparam):
+        if user32.IsWindowVisible(hwnd):
+            length = user32.GetWindowTextLengthW(hwnd)
+            if length > 0:
+                buff = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(hwnd, buff, length + 1)
+                title = buff.value.strip()
+                if title and title not in ("Program Manager", "Settings", "Windows Input Experience", "Cua.AgentCursorOverlay.default"):
+                    windows.append({"hwnd": hwnd, "title": title})
+        return True
+    user32.EnumWindows(WNDENUMPROC(enum_cb), 0)
+    return {"status": True, "windows": windows[:15]}
+
 @app.post("/api/rvc_voice")
 async def generate_rvc_voice(req: VoiceRequest):
     text = req.text.strip()
@@ -841,78 +1035,49 @@ async def generate_rvc_voice(req: VoiceRequest):
         raise HTTPException(status_code=400, detail="Text is empty")
     
     clean_text = text.replace("*", "").replace("#", "").replace("_", "").replace("~", "").replace("`", "")
-    if len(clean_text) > 250:
-        clean_text = clean_text[:250]
+    if len(clean_text) > 280:
+        clean_text = clean_text[:280]
         
     temp_dir = tempfile.gettempdir()
     now_ts = int(time.time() * 1000)
-    out_wav = os.path.join(temp_dir, f"mahiru_omni_{now_ts}.wav")
-    out_mp3 = os.path.join(temp_dir, f"mahiru_voice_{now_ts}.mp3")
-
-    # 0. Prioritaskan GPT-SoVITS v2 (Fine-Tuned Suara Asli Mahiru CV Manaka Iwami)
-    if gpt_sovits_ready:
-        try:
-            success = await asyncio.to_thread(gpt_sovits_synthesize, clean_text, out_mp3)
-            if success and os.path.exists(out_mp3) and os.path.getsize(out_mp3) > 1000:
-                return FileResponse(out_mp3, media_type="audio/mpeg")
-        except Exception as e:
-            print("⚠️ [Mahiru Agent] GPT-SoVITS synthesis error, fallback ke alternatif:", e)
+    edge_in = os.path.join(temp_dir, f"edge_{now_ts}.mp3")
 
     # Deteksi apakah teks adalah bahasa Jepang (Hiragana, Katakana, Kanji)
     is_japanese = bool(re.search(r'[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]', clean_text))
-    target_lang = "japanese" if is_japanese else "indonesian"
     tts_voice = "ja-JP-NanamiNeural" if is_japanese else "id-ID-GadisNeural"
-    pitch = "+6Hz" if is_japanese else "+12Hz"
+    # Pitch optimal untuk karakter Mahiru Shiina yang lembut, manis & imut
+    pitch = "+8Hz" if is_japanese else "+16Hz"
     rate = "+0%" if is_japanese else "+2%"
 
-    # 1. Fallback: OmniVoice (Zero-Shot Voice Cloning via CV: Manaka Iwami)
-    if omnivoice_model is not None and omnivoice_prompt is not None:
-        try:
-            def run_omnivoice():
-                out_audio = omnivoice_model.generate(
-                    text=clean_text,
-                    language=target_lang,
-                    voice_clone_prompt=omnivoice_prompt,
-                    num_step=16
-                )
-                import soundfile as sf
-                sf.write(out_wav, out_audio[0], 24000)
-                # Convert ke MP3 via ffmpeg
-                subprocess.run(
-                    ["ffmpeg", "-y", "-i", out_wav, "-c:a", "libmp3lame", "-q:a", "2", out_mp3],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    check=True
-                )
-                if os.path.exists(out_wav):
-                    try:
-                        os.remove(out_wav)
-                    except Exception:
-                        pass
-                return out_mp3
-
-            final_path = await asyncio.to_thread(run_omnivoice)
-            if os.path.exists(final_path) and os.path.getsize(final_path) > 1000:
-                return FileResponse(final_path, media_type="audio/mpeg")
-        except Exception as e:
-            print("⚠️ [Mahiru Agent] OmniVoice synthesis error, fallback ke RVC:", e)
-
-    # 2. Fallback: Edge-TTS + RVC Converter
-    edge_in = os.path.join(temp_dir, f"edge_{now_ts}.mp3")
+    # 1. Prioritas Utama: Edge-TTS + Fine-Tuned RVC v2 Model (300 Epochs, Manaka Iwami)
     try:
         import edge_tts
         comm = edge_tts.Communicate(clean_text, tts_voice, pitch=pitch, rate=rate)
         await comm.save(edge_in)
         
         if rvc_converter:
+            pitch_shift = 0 if is_japanese else 1
+            rvc_converter.apply_conf(
+                tag="mahiru",
+                file_model=MODEL_PATH,
+                pitch_algo="rmvpe+",
+                pitch_lvl=pitch_shift,
+                file_index=INDEX_PATH if os.path.exists(INDEX_PATH) else "",
+                index_influence=0.85,
+                respiration_median_filtering=3,
+                envelope_ratio=0.25,
+                consonant_breath_protection=0.33
+            )
             res = await asyncio.to_thread(rvc_converter, edge_in, "mahiru", overwrite=True)
             out_file = res[0] if isinstance(res, list) and res else edge_in
-            return FileResponse(out_file, media_type="audio/mpeg")
-        else:
+            if os.path.exists(out_file) and os.path.getsize(out_file) > 1000:
+                return FileResponse(out_file, media_type="audio/mpeg")
+        
+        if os.path.exists(edge_in) and os.path.getsize(edge_in) > 1000:
             return FileResponse(edge_in, media_type="audio/mpeg")
     except Exception as e:
-        print("Voice generation fallback error:", e)
-        if os.path.exists(edge_in):
+        print("🌸 [Mahiru Agent] RVC synthesis note:", e)
+        if os.path.exists(edge_in) and os.path.getsize(edge_in) > 1000:
             return FileResponse(edge_in, media_type="audio/mpeg")
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -923,6 +1088,22 @@ def get_camera_snapshot():
         from fastapi.responses import Response
         return Response(content=img_bytes, media_type="image/jpeg")
     raise HTTPException(status_code=503, detail="Kamera laptop sedang sibuk atau tidak tersedia.")
+
+@app.get("/api/camera/download")
+def download_camera_snapshot():
+    img_bytes = capture_camera_frame_bytes()
+    if img_bytes:
+        from fastapi.responses import Response
+        ts_str = time.strftime("%Y%m%d_%H%M%S")
+        return Response(
+            content=img_bytes,
+            media_type="image/jpeg",
+            headers={
+                "Content-Disposition": f'attachment; filename="mahiru_cctv_{ts_str}.jpg"',
+                "Cache-Control": "no-cache"
+            }
+        )
+    raise HTTPException(status_code=503, detail="Kamera laptop sedang sibuk.")
 
 @app.post("/api/camera/stop")
 def stop_camera():
@@ -971,6 +1152,343 @@ def get_camera_stream():
                     camera_mgr.active_proc = None
 
     return StreamingResponse(gen_frames(), media_type="multipart/x-mixed-replace; boundary=frame")
+
+# =========================================================================
+# REMOTE MOUSE & KEYBOARD CONTROL (WIN32 SENDINPUT & MOUSE_EVENT)
+# =========================================================================
+class MouseMoveRequest(BaseModel):
+    dx: float
+    dy: float
+
+class MouseClickRequest(BaseModel):
+    button: str = "left"
+
+class MouseScrollRequest(BaseModel):
+    delta: int = 120
+
+class KeyboardTypeRequest(BaseModel):
+    text: str
+
+class KeyboardKeyRequest(BaseModel):
+    key: str
+
+class KEYBDINPUT(ctypes.Structure):
+    _fields_ = [
+        ('wVk', ctypes.c_ushort),
+        ('wScan', ctypes.c_ushort),
+        ('dwFlags', ctypes.c_ulong),
+        ('time', ctypes.c_ulong),
+        ('dwExtraInfo', ctypes.c_ulonglong)
+    ]
+
+class MOUSEINPUT(ctypes.Structure):
+    _fields_ = [
+        ('dx', ctypes.c_long),
+        ('dy', ctypes.c_long),
+        ('mouseData', ctypes.c_ulong),
+        ('dwFlags', ctypes.c_ulong),
+        ('time', ctypes.c_ulong),
+        ('dwExtraInfo', ctypes.c_ulonglong)
+    ]
+
+class HARDWAREINPUT(ctypes.Structure):
+    _fields_ = [
+        ('uMsg', ctypes.c_ulong),
+        ('wParamL', ctypes.c_ushort),
+        ('wParamH', ctypes.c_ushort)
+    ]
+
+class _INPUT_UNION(ctypes.Union):
+    _fields_ = [
+        ('mi', MOUSEINPUT),
+        ('ki', KEYBDINPUT),
+        ('hi', HARDWAREINPUT)
+    ]
+
+class INPUT(ctypes.Structure):
+    _fields_ = [
+        ('type', ctypes.c_ulong),
+        ('u', _INPUT_UNION)
+    ]
+
+def send_unicode_char(char: str):
+    KEYEVENTF_UNICODE = 0x0004
+    KEYEVENTF_KEYUP = 0x0002
+    inp_down = INPUT()
+    inp_down.type = 1
+    inp_down.u.ki.wVk = 0
+    inp_down.u.ki.wScan = ord(char)
+    inp_down.u.ki.dwFlags = KEYEVENTF_UNICODE
+    
+    inp_up = INPUT()
+    inp_up.type = 1
+    inp_up.u.ki.wVk = 0
+    inp_up.u.ki.wScan = ord(char)
+    inp_up.u.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
+    
+    inputs = (INPUT * 2)(inp_down, inp_up)
+    user32.SendInput(2, inputs, ctypes.sizeof(INPUT))
+
+@app.post("/api/mouse/move")
+def mouse_move(req: MouseMoveRequest):
+    dx = int(round(req.dx))
+    dy = int(round(req.dy))
+    user32.mouse_event(0x0001, dx, dy, 0, 0)
+    return {"status": True, "dx": dx, "dy": dy}
+
+@app.post("/api/mouse/click")
+def mouse_click(req: MouseClickRequest):
+    btn = req.button.lower().strip()
+    if btn == "left":
+        user32.mouse_event(0x0002, 0, 0, 0, 0)
+        time.sleep(0.01)
+        user32.mouse_event(0x0004, 0, 0, 0, 0)
+    elif btn == "right":
+        user32.mouse_event(0x0008, 0, 0, 0, 0)
+        time.sleep(0.01)
+        user32.mouse_event(0x0010, 0, 0, 0, 0)
+    elif btn == "double":
+        user32.mouse_event(0x0002, 0, 0, 0, 0)
+        time.sleep(0.01)
+        user32.mouse_event(0x0004, 0, 0, 0, 0)
+        time.sleep(0.05)
+        user32.mouse_event(0x0002, 0, 0, 0, 0)
+        time.sleep(0.01)
+        user32.mouse_event(0x0004, 0, 0, 0, 0)
+    elif btn == "middle":
+        user32.mouse_event(0x0020, 0, 0, 0, 0)
+        time.sleep(0.01)
+        user32.mouse_event(0x0040, 0, 0, 0, 0)
+    return {"status": True, "button": btn}
+
+@app.post("/api/mouse/scroll")
+def mouse_scroll(req: MouseScrollRequest):
+    user32.mouse_event(0x0800, 0, 0, req.delta, 0)
+    return {"status": True, "delta": req.delta}
+
+@app.post("/api/keyboard/type")
+def keyboard_type(req: KeyboardTypeRequest):
+    text = req.text
+    for ch in text:
+        send_unicode_char(ch)
+        time.sleep(0.005)
+    return {"status": True, "length": len(text)}
+
+@app.post("/api/keyboard/key")
+def keyboard_key(req: KeyboardKeyRequest):
+    k = req.key.lower().strip()
+    key_map = {
+        "enter": VK_RETURN,
+        "backspace": 0x08,
+        "tab": VK_TAB,
+        "escape": VK_ESCAPE,
+        "esc": VK_ESCAPE,
+        "space": VK_SPACE,
+        "win": VK_LWIN,
+        "up": VK_UP,
+        "down": VK_DOWN,
+        "left": VK_LEFT,
+        "right": VK_RIGHT,
+        "delete": 0x2E,
+        "home": 0x24,
+        "end": 0x23,
+    }
+    if k in key_map:
+        press_vk(key_map[k])
+        return {"status": True, "key": k}
+    elif k in ("copy", "ctrl_c"):
+        press_combination(VK_CONTROL, 0x43)
+        return {"status": True, "key": "copy"}
+    elif k in ("paste", "ctrl_v"):
+        press_combination(VK_CONTROL, 0x56)
+        return {"status": True, "key": "paste"}
+    elif k in ("select_all", "ctrl_a"):
+        press_combination(VK_CONTROL, VK_A)
+        return {"status": True, "key": "select_all"}
+    elif k in ("alt_tab",):
+        press_combination(VK_MENU, VK_TAB)
+        return {"status": True, "key": "alt_tab"}
+    else:
+        raise HTTPException(status_code=400, detail=f"Key '{k}' tidak dikenal")
+
+# =========================================================================
+# LAPTOP SCREEN LIVE STREAM (CCTV LAYAR) & SCREEN RECORDING
+# =========================================================================
+class ScreenManager:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.stream_proc = None
+        self.record_proc = None
+        self.record_filepath = None
+        self.record_start_time = 0
+
+    def stop_stream(self):
+        with self.lock:
+            if self.stream_proc:
+                try:
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(self.stream_proc.pid)], capture_output=True, timeout=2)
+                except Exception:
+                    pass
+                self.stream_proc = None
+
+    def start_record(self, out_path: str) -> bool:
+        with self.lock:
+            if self.record_proc:
+                self.stop_record()
+            
+            cmd = [
+                "ffmpeg", "-y", "-f", "gdigrab",
+                "-framerate", "15",
+                "-video_size", "1280x720",
+                "-i", "desktop",
+                "-c:v", "libx264",
+                "-preset", "ultrafast",
+                "-crf", "26",
+                "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart+frag_keyframe+empty_moov",
+                out_path
+            ]
+            try:
+                proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.record_proc = proc
+                self.record_filepath = out_path
+                self.record_start_time = time.time()
+                return True
+            except Exception as e:
+                print("[Screen Record Error]:", e)
+                return False
+
+    def stop_record(self) -> Optional[dict]:
+        with self.lock:
+            if not self.record_proc:
+                return None
+            proc = self.record_proc
+            out_file = self.record_filepath
+            duration = round(time.time() - self.record_start_time, 1)
+            try:
+                if proc.stdin:
+                    proc.stdin.write(b"q")
+                    proc.stdin.flush()
+                proc.wait(timeout=4)
+            except Exception:
+                try:
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, timeout=2)
+                except Exception:
+                    pass
+            self.record_proc = None
+            self.record_filepath = None
+            
+            if out_file and os.path.exists(out_file) and os.path.getsize(out_file) > 1000:
+                return {
+                    "status": True,
+                    "filepath": out_file,
+                    "filename": os.path.basename(out_file),
+                    "duration": duration,
+                    "size_bytes": os.path.getsize(out_file)
+                }
+            return None
+
+screen_mgr = ScreenManager()
+RECORDS_DIR = os.path.join(PROJECT_DIR, "frontend", "assets", "records")
+os.makedirs(RECORDS_DIR, exist_ok=True)
+_latest_record_path = None
+
+@app.get("/api/screen/stream")
+def get_screen_stream():
+    def gen_screen_frames():
+        screen_mgr.stop_stream()
+        time.sleep(0.15)
+        cmd = [
+            "ffmpeg", "-f", "gdigrab",
+            "-framerate", "12",
+            "-video_size", "1280x720",
+            "-i", "desktop",
+            "-f", "image2pipe",
+            "-vcodec", "mjpeg",
+            "-q:v", "6",
+            "-"
+        ]
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        with screen_mgr.lock:
+            screen_mgr.stream_proc = proc
+        buf = b""
+        try:
+            while True:
+                chunk = proc.stdout.read(8192)
+                if not chunk:
+                    break
+                buf += chunk
+                a = buf.find(b"\xff\xd8")
+                b = buf.find(b"\xff\xd9")
+                if a != -1 and b != -1 and b > a:
+                    frame = buf[a:b+2]
+                    buf = buf[b+2:]
+                    yield (b"--frame\r\n"
+                           b"Content-Type: image/jpeg\r\n\r\n" + frame + b"\r\n")
+        finally:
+            try:
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, timeout=2)
+            except Exception:
+                pass
+            with screen_mgr.lock:
+                if screen_mgr.stream_proc == proc:
+                    screen_mgr.stream_proc = None
+
+    return StreamingResponse(gen_screen_frames(), media_type="multipart/x-mixed-replace; boundary=frame")
+
+@app.post("/api/screen/stop")
+def stop_screen_stream():
+    screen_mgr.stop_stream()
+    return {"status": True, "message": "Live monitor layar laptop berhasil dimatikan."}
+
+@app.post("/api/screen/record/start")
+def start_screen_record():
+    global _latest_record_path
+    now_ts = int(time.time() * 1000)
+    out_file = os.path.join(RECORDS_DIR, f"screen_record_{now_ts}.mp4")
+    ok = screen_mgr.start_record(out_file)
+    if ok:
+        _latest_record_path = out_file
+        return {"status": True, "message": "Perekaman layar laptop dimulai! 🔴", "filename": f"screen_record_{now_ts}.mp4"}
+    raise HTTPException(status_code=500, detail="Gagal memulai perekaman layar laptop")
+
+@app.post("/api/screen/record/stop")
+def stop_screen_record():
+    global _latest_record_path
+    res = screen_mgr.stop_record()
+    if res:
+        _latest_record_path = res["filepath"]
+        rel_url = f"/static/assets/records/{res['filename']}"
+        return {
+            "status": True,
+            "message": f"Perekaman selesai ({res['duration']}s)! File siap diunduh.",
+            "video_url": rel_url,
+            "filename": res["filename"],
+            "duration": res["duration"]
+        }
+    raise HTTPException(status_code=400, detail="Tidak ada rekaman aktif atau file rekaman terlalu kecil")
+
+@app.get("/api/screen/record/download")
+def download_screen_record():
+    global _latest_record_path
+    if _latest_record_path and os.path.exists(_latest_record_path):
+        return FileResponse(
+            _latest_record_path,
+            media_type="video/mp4",
+            filename=os.path.basename(_latest_record_path),
+            headers={"Content-Disposition": f'attachment; filename="{os.path.basename(_latest_record_path)}"'}
+        )
+    if os.path.exists(RECORDS_DIR):
+        files = [os.path.join(RECORDS_DIR, f) for f in os.listdir(RECORDS_DIR) if f.endswith(".mp4")]
+        if files:
+            latest = max(files, key=os.path.getmtime)
+            return FileResponse(
+                latest,
+                media_type="video/mp4",
+                filename=os.path.basename(latest),
+                headers={"Content-Disposition": f'attachment; filename="{os.path.basename(latest)}"'}
+            )
+    raise HTTPException(status_code=404, detail="Belum ada rekaman layar yang tersimpan")
 
 if __name__ == "__main__":
     import uvicorn

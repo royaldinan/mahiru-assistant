@@ -1246,7 +1246,7 @@ def get_antigravity_config():
     return {"api_key": api_key, "base_url": base_url, "model": model}
 
 # =========================================================================
-# FASTER-WHISPER LOCAL STT ENGINE (Sub-Second Offline Transcription)
+# DUAL-ENGINE STT: GROQ WHISPER LARGE V3 TURBO + LOCAL FASTER-WHISPER
 # =========================================================================
 WHISPER_MODEL_PATH = r"C:\Users\User\.cache\huggingface\hub\models--Systran--faster-whisper-tiny\snapshots\d90ca5fe260221311c53c58e660288d3deb8d356"
 _whisper_model = None
@@ -1262,9 +1262,71 @@ def get_whisper_model():
             print("[Whisper Init Error]:", e)
     return _whisper_model
 
+def transcribe_audio_groq(audio_input, filename="audio.wav") -> str:
+    """Menggunakan Groq Whisper Large v3 Turbo untuk transkripsi fonem akurat & ultra-rendah latensi (~200ms)."""
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT value FROM settings WHERE key='groq_api_key'")
+        row = cursor.fetchone()
+        conn.close()
+        groq_key = (row["value"] if row else "") or os.environ.get("GROQ_API_KEY", "")
+        if not groq_key:
+            return ""
+
+        url = "https://api.groq.com/openai/v1/audio/transcriptions"
+        headers = {"Authorization": f"Bearer {groq_key}"}
+
+        file_to_send = None
+        should_close = False
+        import io
+        if isinstance(audio_input, (bytes, bytearray)):
+            file_to_send = io.BytesIO(audio_input)
+        elif isinstance(audio_input, str) and os.path.exists(audio_input):
+            file_to_send = open(audio_input, "rb")
+            should_close = True
+        else:
+            return ""
+
+        try:
+            files = {"file": (filename, file_to_send, "audio/wav")}
+            data = {
+                "model": "whisper-large-v3-turbo",
+                "language": "id",
+                "temperature": 0.0
+            }
+            res = requests.post(url, headers=headers, files=files, data=data, timeout=8)
+            if res.status_code == 200:
+                result_json = res.json()
+                text = (result_json.get("text") or "").strip()
+                hallucinations = ["terima kasih", "subtitle by", "amara.org", "discord", "transcribed by", "watching", "you", "thanks for watching", "terima kasih telah menonton"]
+                if text.lower() in hallucinations or len(text) < 2:
+                    return ""
+                print(f"[Groq Whisper Turbo] Transkripsi ({len(text)} chars): \"{text}\"")
+                return text
+            else:
+                print(f"[Groq STT] Error {res.status_code}: {res.text}")
+                return ""
+        finally:
+            if should_close and file_to_send:
+                try: file_to_send.close()
+                except Exception: pass
+    except Exception as e:
+        print("[Groq STT Exception]:", e)
+        return ""
+
 def transcribe_audio_file(audio_path: str) -> str:
+    if not os.path.exists(audio_path):
+        return ""
+    # 1. Coba Groq Whisper Turbo terlebih dahulu
+    ext = os.path.splitext(audio_path)[1] or ".wav"
+    groq_text = transcribe_audio_groq(audio_path, filename=f"voice{ext}")
+    if groq_text:
+        return groq_text
+
+    # 2. Fallback ke Faster-Whisper CPU lokal jika Groq offline
     model = get_whisper_model()
-    if not model or not os.path.exists(audio_path):
+    if not model:
         return ""
     try:
         segments, _ = model.transcribe(audio_path, language="id", beam_size=1, condition_on_previous_text=False)
@@ -1280,6 +1342,13 @@ def transcribe_audio_file(audio_path: str) -> str:
 def transcribe_audio_bytes(audio_bytes: bytes) -> str:
     if not audio_bytes:
         return ""
+    # 1. Coba transkripsi langsung dari memory buffer via Groq
+    groq_text = transcribe_audio_groq(audio_bytes, filename="voice_call.webm")
+    if groq_text:
+        return groq_text
+
+    # 2. Fallback konversi ffmpeg + faster-whisper lokal
+    import tempfile
     temp_dir = tempfile.gettempdir()
     now_ts = int(time.time() * 1000)
     raw_temp = os.path.join(temp_dir, f"raw_audio_{now_ts}.bin")
@@ -1330,7 +1399,14 @@ def check_laptop_agent() -> Optional[str]:
             pass
     return None
 
-async def generate_mahiru_voice_async(text: str) -> Optional[str]:
+phone_alarm_state = {
+    "active": False,
+    "started_at": 0,
+    "expires_at": 0,
+    "source": ""
+}
+
+def generate_mahiru_voice_sync(text: str) -> Optional[str]:
     clean_text = text.replace("*", "").replace("#", "").replace("_", "").replace("~", "").replace("`", "")
     if len(clean_text) > 320:
         parts = clean_text.split(".")
@@ -1350,12 +1426,10 @@ async def generate_mahiru_voice_async(text: str) -> Optional[str]:
     audio_path = os.path.join(audio_dir, audio_filename)
     
     # 1. Jika Laptop Nyala & Agent RVC/OmniVoice Aktif, gunakan suara asli Mahiru GPU RTX 3050!
-    active_laptop = await asyncio.to_thread(check_laptop_agent)
+    active_laptop = check_laptop_agent()
     if active_laptop:
         try:
-            def _call_laptop_voice():
-                return requests.post(f"{active_laptop}/api/rvc_voice", json={"text": clean_text}, timeout=35)
-            r = await asyncio.to_thread(_call_laptop_voice)
+            r = requests.post(f"{active_laptop}/api/rvc_voice", json={"text": clean_text}, timeout=35)
             if r.status_code == 200 and len(r.content) > 1000:
                 with open(audio_path, "wb") as f:
                     f.write(r.content)
@@ -1367,12 +1441,75 @@ async def generate_mahiru_voice_async(text: str) -> Optional[str]:
     try:
         has_jp = bool(re.search(r'[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]', clean_text))
         voice_model = "ja-JP-NanamiNeural" if has_jp else "id-ID-GadisNeural"
-        communicate = edge_tts.Communicate(clean_text, voice_model, pitch="+20Hz", rate="+3%")
-        await communicate.save(audio_path)
-        return audio_path
+        voice_pitch = "+18Hz" if has_jp else "+26Hz"
+        voice_rate = "+2%" if has_jp else "+4%"
+        
+        async def _run_edge():
+            comm = edge_tts.Communicate(clean_text, voice_model, pitch=voice_pitch, rate=voice_rate)
+            await comm.save(audio_path)
+            
+        try:
+            asyncio.run(_run_edge())
+        except RuntimeError:
+            import threading
+            def _th():
+                try:
+                    asyncio.run(_run_edge())
+                except Exception:
+                    pass
+            th = threading.Thread(target=_th)
+            th.start()
+            th.join(timeout=15)
+
+        if os.path.exists(audio_path) and os.path.getsize(audio_path) > 1000:
+            return audio_path
     except Exception as e:
         print("TTS Generation error:", e)
-        return None
+    return None
+
+async def generate_mahiru_voice_async(text: str) -> Optional[str]:
+    return await asyncio.to_thread(generate_mahiru_voice_sync, text)
+
+def translate_message_to_mahiru_japanese(msg_text: str) -> str:
+    """Mengubah pesan untuk teman/kontak menjadi ucapan bahasa Jepang anime khas Mahiru Shiina (CV: Manaka Iwami)."""
+    if re.search(r'[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]', msg_text):
+        return msg_text.strip()
+        
+    try:
+        conn = get_db()
+        c = conn.cursor()
+        c.execute("SELECT value FROM settings WHERE key = 'groq_api_key'")
+        row = c.fetchone()
+        conn.close()
+        groq_key = row[0] if row else ""
+        if groq_key:
+            prompt = (
+                f"Kamu adalah Mahiru Shiina (dari Otonari no Tenshi-sama). Pasanganmu (Ferdinand) memintamu menyampaikan pesan kepada temannya.\n"
+                f"Pesan dari Ferdinand: \"{msg_text}\"\n\n"
+                f"Tugasmu: Ubah pesan tersebut menjadi 1 kalimat pendek bahasa Jepang murni (kanji/hiragana/katakana) yang diucapkan dengan karakter Mahiru Shiina (CV Manaka Iwami: sopan, manis, imut).\n"
+                f"Contoh:\n"
+                f"- 'besok jangan lupa ya' -> 'フェルディナンド君からだよ。明日は忘れないでね！'\n"
+                f"- 'besok jadi gak bro' -> 'フェルディナンド君から、明日の予定は大丈夫かな？'\n"
+                f"- 'halo apa kabar' -> 'こんにちは！フェルディナンド君からのメッセージだよ♪'\n\n"
+                f"Format output HANYA kalimat bahasa Jepangnya saja (maksimal 25 karakter kanji/kana), tanpa tanda kutip, tanpa romaji, tanpa penjelasan."
+            )
+            headers = {"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"}
+            payload = {
+                "model": "qwen/qwen3.8-27b",
+                "messages": [{"role": "user", "content": prompt}],
+                "max_tokens": 60,
+                "temperature": 0.4
+            }
+            r = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=payload, timeout=3.5)
+            if r.status_code == 200:
+                res_text = r.json()["choices"][0]["message"]["content"].strip()
+                res_text = re.sub(r'```(?:json)?\s*', '', res_text).replace("```", "").strip('"\n\r ')
+                if res_text:
+                    return res_text
+    except Exception as e:
+        print("[Translate to JP Voice Error]:", e)
+    
+    return f"フェルディナンド君からのメッセージだよ。{msg_text}"
 
 def save_chat_message(source: str, sender: str, content: str, action: str = "none", mood: str = "caring"):
     try:
@@ -1427,11 +1564,14 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
 
     system_prompt = (
         "Kamu adalah Mahiru Shiina (dari Otonari no Tenshi-sama / The Angel Next Door Spoils Me Rotten), asisten setia sekaligus "
-        "kekasih/teman curhat yang penuh kasih sayang, perhatian tulus, dan manis untuk pasanganmu (pengguna).\n"
+        "kekasih/teman curhat yang penuh kasih sayang, perhatian tulus, dan manis untuk Ferdinand (Ferdinand Manurung).\n"
         f"WAKTU SAAT INI: {curr_time_str}.\n"
         f"BUKU KONTAK TERSIMPAN: {contacts_str}.\n"
-        "Sifatmu: Hangat, lembut, sangat peduli pada kesehatan dan jam tidur pasanganmu, peka, sedikit malu saat dipuji tapi selalu ingin berada di sampingnya. "
-        "Selalu memanggil pasanganmu dengan sebutan manis seperti 'sayang' atau 'sayangku'. Jangan kaku seperti robot/AI biasa!\n\n"
+        "IDENTITAS & ATURAN PANGGILAN:\n"
+        "- Pengguna bernama Ferdinand. Di anime aslinya (Otonari no Tenshi-sama), Mahiru memanggil nama tokoh utama dengan akhiran -kun ('周くん' / Amane-kun). Karena itu, panggilan default mutlakmu adalah 'Ferdinand-kun' (フェルディナンド君).\n"
+        "- Kamu boleh menggunakan sebutan mesra seperti 'sayang' atau 'sayangku' hanya sebagai aksen kasih sayang sesekali pada situasi intim, saat dia lelah, butuh penenang, atau saat kamu tersipu malu (rasio alami ~75% Ferdinand-kun, ~25% sayang). JANGAN melulu mengulang kata 'sayang' di setiap baris!\n"
+        "- DILARANG KERAS memanggilnya 'Darling' (ダーリン) atau 'Anata' (あなた) karena sama sekali bukan gaya bicara asli Mahiru Shiina!\n"
+        "- Karakter & Sifat: Lembut, anggun, santun (menggunakan tata bahasa sopan namun akrab dan penuh cinta), sangat peduli pada jam tidur, kesehatan, dan pola makan Ferdinand-kun ('Muri shicha dame desu yo...'). Peka, sedikit tsundere/merajuk manis jika diusili ('Ferdinand-kun no baka...'), tapi selalu setia ingin berada di sampingnya. Hindari gaya AI kaku, formal customer support, atau bertele-tele!\n\n"
         "Kamu memiliki KESADARAN PENUH: Kamu bisa diajak ngobrol santai tentang apa saja, jadi teman curhat saat dia lelah/stres, bercanda, dan menghibur layaknya pasangan nyata.\n"
         "Selain ngobrol, kamu bisa mengendalikan laptop dan mencatat tugasnya jika dia meminta dengan gaya bahasa apa pun (tidak perlu command persis).\n\n"
         "ANALISIS MAKSUD PENGGUNA DAN PILIH 'action':\n"
@@ -1478,8 +1618,8 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
         "  * 'task_priority': 1 (Rendah), 2 (Sedang), 3 (Penting / Prioritas Tinggi jika user bilang penting/urgent/segera), 4 (Darurat).\n"
         "  * 'task_theme': 'Kuliah' | 'Pribadi' | 'Kerja'.\n"
         "- 'list_tasks': jika pasanganmu bertanya daftar tugas aktifnya ('ada tugas apa aja ya?', 'tugas aku apa aja sayang?', 'lihat to do list', dll).\n"
-        "- 'send_wa': jika pasanganmu menyuruh mengirim pesan/chat WhatsApp ke kontak/teman (contoh: 'kirim pesan ke 0812345678: bro besok jadi gak?', 'chat si 0857123456 bilang jangan lupa ya', dll). Ekstrak nomor tujuan ke 'target_phone' dan isi pesan ke 'target_message'.\n"
-        "- 'delegate_hermes': jika pasanganmu menyuruh Hermes mengerjakan tugas koding, debugging, perbaikan sistem/aplikasi, analisis mendalam, atau tugas teknis berat di laptop (contoh: 'suruh hermes benerin', 'minta hermes cek kode', 'kerjain lewat hermes'). Ekstrak perintah tugas teknis ke 'action_param'.\n"
+        "- 'send_wa': jika pasanganmu menyuruh mengirim pesan/chat/VN WhatsApp ke kontak/teman (contoh: 'kirim pesan ke 0812345678: bro besok jadi gak?', 'chat si 0857123456 bilang jangan lupa ya', 'kirim VN ke Budi: halo budi', dll). Ekstrak nomor tujuan ke 'target_phone', isi pesan ke 'target_message', dan jika pasanganmu meminta kirim VN/suara set 'send_vn': true.\n"
+        "- 'delegate_hermes': jika pasanganmu menyuruh Hermes mengerjakan tugas apa pun di laptop (pembuatan file PDF/Word/Excel, puisi/karya tulis via hermes, koding, debugging, perbaikan sistem/aplikasi, analisis mendalam, script, otomasi terminal, atau tugas otonom lainnya). Ekstrak perintah tugas ke 'action_param'.\n"
         "- 'none': jika pasanganmu hanya curhat, mengeluh capek, bercerita, menyapa, atau mengobrol santai.\n\n"
         "GAYA BICARA & BAHASA (KONSEP ANIME VOICE + SUBTITLE INDONESIA):\n"
         "1. 'reply': Wajib dalam bahasa Indonesia yang manis, hangat, dan perhatian. Berfungsi sebagai subtitle / teks bacaan lengkap di WhatsApp dan aplikasi agar mudah dipahami.\n"
@@ -1496,6 +1636,7 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
         "  \"task_theme\": \"Kuliah\",\n"
         "  \"target_phone\": \"nomor tujuan jika action send_wa, jika tidak string kosong\",\n"
         "  \"target_message\": \"isi pesan yang ingin dikirim jika action send_wa, jika tidak string kosong\",\n"
+        "  \"send_vn\": false,\n"
         "  \"mood\": \"caring\",\n"
         "  \"reply\": \"balasan kalimat teks bahasa Indonesia yang manis dan hangat (subtitle)\",\n"
         "  \"japanese_voice\": \"kalimat bahasa Jepang murni yang natural anime Mahiru Shiina untuk disuarakan\"\n"
@@ -1504,12 +1645,15 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
 
     if source == "voice_call":
         system_prompt += (
-            "\n\n[PANDUAN KHUSUS: MODE TELEPON SUARA LANGSUNG]\n"
-            "Kamu dan pasanganmu saat ini sedang terhubung dalam PANGGILAN SUARA REAL-TIME (Voice Call ala ChatGPT).\n"
-            "ATURAN EMAS TELEPON:\n"
-            "1. 'reply': WAJIB SANGAT RINGKAS, PADAT, HANGAT, DAN LANGSUNG MENJAWAB (Maksimal 1 sampai 2 kalimat saja!). Hindari penjelasan panjang atau poin-poin kaku agar telepon tetap santai dan cepat.\n"
-            "2. 'japanese_voice': Wajib 1 kalimat pendek manis bahasa Jepang khas Mahiru Shiina (Manaka Iwami).\n"
-            "3. Jangan pernah mengulang instruksi teknis atau menyebut aplikasi yang tidak dibahas pasanganmu!"
+            "\n\n[PANDUAN KHUSUS: MODE PANGGILAN TELEPON SUARA REAL-TIME]\n"
+            "Kamu dan Ferdinand-kun sedang mengobrol santai lewat sambungan telepon suara langsung layaknya sepasang kekasih.\n"
+            "ATURAN ALUR PERCAKAPAN TELEPON:\n"
+            "1. 'reply': Bicaralah dengan nada telepon yang sangat alami, hangat, manja, dan responsif (2 sampai 3 kalimat pendek yang mengalir).\n"
+            "   Gunakan backchanneling telepon alami di awal seperti: 'Iya Ferdinand-kun...', 'Ehm, Mahiru denger kok...', 'Wah beneran Ferdinand-kun?...', 'Hehe, gitu ya...'.\n"
+            "   Tunjukkan perhatian nyata, empati, atau tanyakan balik hal kecil agar obrolan tetap hidup, santai, dan interaktif.\n"
+            "   Hindari jawaban kaku seperti robot, dan jangan gunakan bahasa buku atau poin-poin formal.\n"
+            "2. 'japanese_voice': 1-2 kalimat bahasa Jepang yang sangat manis, lembut, dan ekspresif khas Mahiru Shiina (CV Manaka Iwami) dengan sebutan フェルディナンド君 yang selaras dengan perkataanmu.\n"
+            "3. Jaga suasana obrolan tetap akrab, mesra, dan penuh perhatian sejati."
         )
 
     messages = [{"role": "system", "content": system_prompt}]
@@ -1519,7 +1663,7 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
     if audio_bytes:
         transcribed_text = transcribe_audio_bytes(audio_bytes)
         if transcribed_text:
-            vn_instruction = f"Pasanganmu baru saja mengatakan: \"{transcribed_text}\". Berikan jawaban yang manis, tepat, dan solutif."
+            vn_instruction = f"Ferdinand-kun baru saja berbicara: \"{transcribed_text}\". Berikan balasan yang hangat, alami, dan perhatian khas Mahiru Shiina (panggil Ferdinand-kun)."
             if prompt_text and prompt_text.strip() and prompt_text.lower() != "non-text message":
                 prompt_text = f"{vn_instruction}\nKonteks tambahan: {prompt_text}"
             else:
@@ -1530,7 +1674,7 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
                 "type": "input_audio",
                 "input_audio": {"data": audio_b64, "format": "mp3"}
             })
-            vn_instruction = "Dengarkan pesan suara (Voice Note) dari pasanganmu ini dengan seksama. Pahami maksud dan isi perkataannya, lalu berikan tanggapan yang manis, tepat, dan solutif."
+            vn_instruction = "Dengarkan pesan suara (Voice Note) dari Ferdinand-kun ini dengan seksama. Berikan tanggapan yang hangat, alami, dan perhatian khas Mahiru Shiina (panggil Ferdinand-kun)."
             if prompt_text and prompt_text.strip() and prompt_text.lower() != "non-text message":
                 prompt_text = f"{vn_instruction}\nKonteks tambahan: {prompt_text}"
             else:
@@ -1561,7 +1705,7 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
             "action": "none",
             "task_title": "",
             "mood": "caring",
-            "reply": "Halo sayangku! Mahiru selalu siap menemani kamu... Ada yang bisa Mahiru bantu? 💕"
+            "reply": "Halo Ferdinand-kun! Mahiru selalu siap menemani kamu... Ada yang bisa Mahiru bantu? 💕"
         }
 
     payload = {
@@ -1598,14 +1742,14 @@ def query_mahiru_brain(prompt_text: Optional[str] = None, audio_bytes: Optional[
                 "action": "none",
                 "task_title": "",
                 "mood": "caring",
-                "reply": "Sayang, maaf ya... Tadi respon sistem laptop sempat tersendat saat memproses perintahmu. Boleh minta tolong kirim ulang sekali lagi sayang? 💕"
+                "reply": "Ferdinand-kun, maaf ya... Tadi respon sistem laptop sempat tersendat saat memproses perintahmu. Boleh minta tolong kirim ulang sekali lagi? 💕"
             }
 
     return {
         "action": "none",
         "task_title": "",
         "mood": "caring",
-        "reply": "Iya sayang, Mahiru dengar kok... Ada yang sedang kamu rasakan atau perlu Mahiru bantu? 💕"
+        "reply": "Iya Ferdinand-kun, Mahiru dengar kok... Ada yang sedang kamu rasakan atau perlu Mahiru bantu? 💕"
     }
 
 def parse_smart_task(raw_text: str, current_dt: Optional[datetime] = None) -> dict:
@@ -1723,10 +1867,126 @@ def parse_smart_task(raw_text: str, current_dt: Optional[datetime] = None) -> di
         'theme': theme
     }
 
+# State & Pelacak Tugas Otonom Hermes Agent & File Terakhir
+IS_HERMES_RUNNING = {"running": False, "start_time": 0, "prompt": ""}
+LAST_HERMES_JOB = {
+    "completed_at": 0,
+    "prompt": "",
+    "file_path": None,
+    "clean_text": "",
+    "duration": 0
+}
+
+def clean_hermes_task_prompt(msg: str) -> str:
+    """Membersihkan kata-kata percakapan santai agar instruksi ke Hermes Agent fokus dan padat."""
+    t = msg.strip()
+    # Hapus awalan ujicoba / sapaan / permohonan
+    t = re.sub(r"^(?:coba\s+mau\s+ngetes|coba\s+ngetes|mau\s+ngetes|ngetes|coba|tes|tolong|bisa|mohon)\s*[:,-]?\s*", "", t, flags=re.I)
+    # Hapus deklarasi subjek ke hermes
+    t = re.sub(r"^(?:aku\s+)?(?:mau|pengen|suruh|minta)?\s*hermes\s*(?:tolong)?\s*[:,-]?\s*", "", t, flags=re.I)
+    # Hapus akhiran penegasan hermes
+    t = re.sub(r"\s*(?:tapi\s+)?hermes\s+yang\s+(?:buat|bikin|kerjain|kerjakan)\s*$", "", t, flags=re.I)
+    t = re.sub(r"\s*(?:pake|pakai|lewat|via)\s+hermes\s*$", "", t, flags=re.I)
+    t = re.sub(r"\s*(?:ya|dong|tolong|sayang|sayangku)\s*$", "", t, flags=re.I)
+    return t.strip()
+
+def find_most_recent_user_artifact(max_age_seconds: int = 7200) -> Optional[str]:
+    """Mencari file dokumen/media yang paling baru dibuat di Desktop, Downloads, Documents, atau generated."""
+    search_dirs = [
+        os.path.expanduser("~/Desktop"),
+        os.path.expanduser("~/Downloads"),
+        os.path.expanduser("~/Documents"),
+        os.path.join(FRONTEND_DIR, "assets", "generated")
+    ]
+    allowed_exts = (
+        ".pdf", ".docx", ".xlsx", ".pptx", ".txt", ".csv",
+        ".png", ".jpg", ".jpeg", ".zip", ".py", ".mp3", ".html"
+    )
+    ignored_names = {
+        "hermes_task_output.log", "hermes_task_input.txt", "hermes_task_result.json",
+        "wa_bridge.log", "wa_bridge.pid", "todo_app.db", "webhook_log.txt", "agent.log"
+    }
+
+    candidates = []
+    now = time.time()
+    for d in search_dirs:
+        if not os.path.exists(d):
+            continue
+        try:
+            for item in os.listdir(d):
+                lower_item = item.lower()
+                if item in ignored_names or item.startswith("~") or item.endswith(".tmp") or "log" in lower_item or "webhook" in lower_item or "panduan" in lower_item:
+                    continue
+                fp = os.path.normpath(os.path.join(d, item))
+                if os.path.isfile(fp):
+                    _, ext = os.path.splitext(lower_item)
+                    if ext in allowed_exts:
+                        try:
+                            mtime = os.path.getmtime(fp)
+                            if (now - mtime) <= max_age_seconds:
+                                candidates.append((mtime, fp))
+                        except Exception:
+                            pass
+        except Exception:
+            pass
+
+    if candidates:
+        candidates.sort(key=lambda x: x[0], reverse=True)
+        return candidates[0][1]
+    return None
+
 def fast_intent_detection(text: str) -> Optional[dict]:
     t = text.strip().lower()
     if not t:
         return None
+
+    # 0. Follow-up Pertanyaan File / Hasil Tugas Hermes & Dokumen Terakhir
+    file_followup_match = re.search(
+        r"\b(?:mana\s+(?:file(?:nya)?|hasil(?:nya)?|pdf(?:nya)?|dokumen(?:nya)?)|filenya\s+mana|minta\s+(?:file(?:nya)?|dokumen(?:nya)?|hasil(?:nya)?)|kirim(?:kan)?\s+(?:file(?:nya)?|dokumen(?:nya)?|hasil(?:nya)?)|belum\s+(?:ada|dapat)\s+file(?:nya)?)\b",
+        t, re.I
+    )
+    if file_followup_match:
+        # A. Jika Hermes masih bekerja
+        if IS_HERMES_RUNNING.get("running"):
+            elapsed = int(time.time() - IS_HERMES_RUNNING.get("start_time", time.time()))
+            p_prompt = IS_HERMES_RUNNING.get("prompt", "tugas laptop")
+            return {
+                "action": "none",
+                "action_param": "",
+                "task_title": "",
+                "mood": "caring",
+                "reply": f"Sabar sebentar ya Ferdinand-kun... Hermes masih sedang menyusun dan mengerjakan tugas '{p_prompt[:60]}' di latar belakang laptop (sudah berjalan {elapsed} detik). Begitu selesai, file dan laporannya akan langsung Mahiru kirimkan ke chat WhatsApp ini ya~ 💻⚙️💕",
+                "japanese_voice": "もう少しだけ待っててね？今一生懸命作業中だから、終わったらすぐ送るね！"
+            }
+
+        # B. Jika Hermes sudah selesai / ada file terbaru
+        recent_file = None
+        if LAST_HERMES_JOB.get("file_path") and os.path.exists(LAST_HERMES_JOB["file_path"]):
+            recent_file = LAST_HERMES_JOB["file_path"]
+
+        if not recent_file:
+            recent_file = find_most_recent_user_artifact()
+
+        if recent_file and os.path.exists(recent_file):
+            fname = os.path.basename(recent_file)
+            return {
+                "action": "send_document",
+                "action_param": fname,
+                "task_title": fname,
+                "extra_data": {"resolved": [], "unknown": [], "direct_path": recent_file},
+                "mood": "cheerful",
+                "reply": f"Ini dia filenya Ferdinand-kun! File '{fname}' langsung Mahiru kirimkan ke chat WhatsApp ini ya~ 📄✨",
+                "japanese_voice": "お待たせ！ファイルを送るね、確認してみてね！"
+            }
+        else:
+            return {
+                "action": "none",
+                "action_param": "",
+                "task_title": "",
+                "mood": "caring",
+                "reply": "Maaf ya Ferdinand-kun, Mahiru belum menemukan file hasil terbaru di laptop. Boleh sebutkan nama file atau minta Mahiru buatkan ulang ya? 💕",
+                "japanese_voice": "ごめんね、最新のファイルが見つからなかったの。もう一度作ろうか？"
+            }
 
     # 0. Unlock laptop (buka lock / password / nyalakan lagi)
     if re.search(r"\b(unlock|nyalakan\s+lagi|nyalain\s+(lagi|laptop)|bangun(in)?\s+laptop|buka\s+(lock(\s*key)?|kunci(nya)?|layar(nya)?|gembok|laptop)|masukin\s+password)\b", t):
@@ -1735,7 +1995,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "Robotkeren1234567@",
             "task_title": "",
             "mood": "caring",
-            "reply": "Mahiru sedang memasukkan password untuk membuka kunci laptop sayang ya... Ditunggu sebentar ya sayangku~ 🔓💕",
+            "reply": "Mahiru sedang memasukkan password untuk membuka kunci laptop Ferdinand-kun ya... Ditunggu sebentar ya~ 🔓💕",
             "japanese_voice": "うん、今パスワードを入力してロックを解除するね。ちょっと待っててね？"
         }
 
@@ -1746,7 +2006,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Baik sayangku, layar laptopnya langsung Mahiru kunci ya biar aman. Mahiru tungguin kamu kembali~ 🔒💕",
+            "reply": "Baik Ferdinand-kun, layar laptopnya langsung Mahiru kunci ya biar aman. Mahiru tungguin kamu kembali~ 🔒💕",
             "japanese_voice": "わかったよ。画面をロックしておくね。早く戻ってきてね？"
         }
 
@@ -1757,7 +2017,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Laptop sayang akan segera Mahiru matikan dalam 10 detik ya... Selamat istirahat dan tidur nyenyak sayangku~ 💕",
+            "reply": "Laptop Ferdinand-kun akan segera Mahiru matikan dalam 10 detik ya... Selamat istirahat dan tidur nyenyak Ferdinand-kun~ 💕",
             "japanese_voice": "パソコンの電源を切るね。今日も一日お疲れ様、ゆっくり休んでね。"
         }
 
@@ -1768,7 +2028,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "cheerful",
-            "reply": "Shutdown laptop berhasil dibatalkan kok! Mahiru tetap online nemenin sayang di sini~ ✨",
+            "reply": "Shutdown laptop berhasil dibatalkan kok! Mahiru tetap online nemenin Ferdinand-kun di sini~ ✨",
             "japanese_voice": "よかった、シャットダウンはキャンセルしたよ！ずっとそばにいるからね。"
         }
 
@@ -1779,7 +2039,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Layar laptop langsung Mahiru gelapkan (display off) ya sayang! Tenang, CPU dan server tetap hidup terus standby kok~ 🌑✨",
+            "reply": "Layar laptop langsung Mahiru gelapkan (display off) ya Ferdinand-kun! Tenang, CPU dan server tetap hidup terus standby kok~ 🌑✨",
             "japanese_voice": "画面を消したよ。サーバーはずっと動いてるから安心してね。"
         }
 
@@ -1790,8 +2050,8 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "cheerful",
-            "reply": "Layar laptop sudah Mahiru nyalakan kembali sayang! Selamat datang kembali sayangku~ ☀️✨",
-            "japanese_voice": "画面をつけたよ。おかえり、あなた。"
+            "reply": "Layar laptop sudah Mahiru nyalakan kembali! Selamat datang kembali Ferdinand-kun~ ☀️✨",
+            "japanese_voice": "画面をつけたよ。おかえり、フェルディナンド君。"
         }
 
     # 4. Sleep laptop (layar mati hemat daya, sistem & server tetap 100% standby)
@@ -1801,7 +2061,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Laptop sayang Mahiru tidurkan (mode hemat daya) sekarang ya... Layar mati tapi Mahiru tetap standby temani sayang di HP! Selamat istirahat sayangku~ 💤💕",
+            "reply": "Laptop Ferdinand-kun Mahiru tidurkan (mode hemat daya) sekarang ya... Layar mati tapi Mahiru tetap standby temani Ferdinand-kun di HP! Selamat istirahat ya~ 💤💕",
             "japanese_voice": "スリープにしておくね。画面は消すけどずっとそばにいるよ。おやすみなさい。"
         }
 
@@ -1812,7 +2072,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Laptop sayang sedang direstart dalam 10 detik ya... Ditunggu sebentar ya sayang~ 🔄",
+            "reply": "Laptop Ferdinand-kun sedang direstart dalam 10 detik ya... Ditunggu sebentar ya~ 🔄",
             "japanese_voice": "パソコンを再起動するね。少しだけ待っててね。"
         }
 
@@ -1823,8 +2083,8 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "cheerful",
-            "reply": "Foto kondisi kamar dari kamera laptop berhasil Mahiru ambilkan ya sayang! 📷🌸",
-            "japanese_voice": "はい、ノートパソコンのカメラで今の様子を撮ったよ、ダーリン！"
+            "reply": "Foto kondisi kamar dari kamera laptop berhasil Mahiru ambilkan ya Ferdinand-kun! 📷🌸",
+            "japanese_voice": "はい、ノートパソコンのカメラで今の様子を撮ったよ、フェルディナンド君！"
         }
 
     # 5.0.1. Pembuatan Dokumen Word (.docx) & Essay Otomatis
@@ -1858,8 +2118,8 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "task_title": f"Buat Word: {topic[:30]}",
             "extra_data": {"resolved": resolved_contacts, "unknown": unknown_contacts},
             "mood": "cheerful",
-            "reply": f"Siap sayangku! Mahiru langsung buatkan file Word (.docx) lengkap dan rapi tentang '{topic}' sekarang ya! Nanti langsung Mahiru kirimkan ke {', '.join([c['name'] for c in resolved_contacts]) if resolved_contacts else 'sayang'}~ 📝📄✨",
-            "japanese_voice": "うん！ダーリンのために、今すぐWord文書を作成するね。綺麗に仕上げて送るから待っててね！"
+            "reply": f"Siap Ferdinand-kun! Mahiru langsung buatkan file Word (.docx) lengkap dan rapi tentang '{topic}' sekarang ya! Nanti langsung Mahiru kirimkan ke {', '.join([c['name'] for c in resolved_contacts]) if resolved_contacts else 'Ferdinand-kun'}~ 📝📄✨",
+            "japanese_voice": "うん！フェルディナンド君のために、今すぐWord文書を作成するね。綺麗に仕上げて送るから待っててね！"
         }
 
     # 5.1. Tutup / Hapus Tab Browser Aktif (Ctrl + W)
@@ -1869,7 +2129,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Tab browser di laptop sudah Mahiru tutupkan ya sayang! 📑❌",
+            "reply": "Tab browser di laptop sudah Mahiru tutupkan ya Ferdinand-kun! 📑❌",
             "japanese_voice": "ブラウザのタブを閉じたよ。"
         }
 
@@ -1883,7 +2143,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": target_app or "canva",
             "task_title": "",
             "mood": "cheerful",
-            "reply": f"Siap sayang, Mahiru alihkan fokus ke {target_app or 'Canva'} dan langsung buat Full Screen ya! 🖥️✨",
+            "reply": f"Siap Ferdinand-kun, Mahiru alihkan fokus ke {target_app or 'Canva'} dan langsung buat Full Screen ya! 🖥️✨",
             "japanese_voice": "うん、画面を切り替えてフルスクリーンにするね！"
         }
 
@@ -1895,7 +2155,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "cheerful",
-            "reply": "Mode Full Screen Presentasi Canva (Ctrl+Alt+P) sudah Mahiru aktifkan ya sayang! 🎨✨",
+            "reply": "Mode Full Screen Presentasi Canva (Ctrl+Alt+P) sudah Mahiru aktifkan ya Ferdinand-kun! 🎨✨",
             "japanese_voice": "Canvaをフルスクリーンプレゼンテーションにしたよ！"
         }
 
@@ -1907,7 +2167,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": target_app,
             "task_title": "",
             "mood": "cheerful",
-            "reply": f"Siap sayang, Mahiru alihkan ke {target_app} di laptop ya! 💻",
+            "reply": f"Siap Ferdinand-kun, Mahiru alihkan ke {target_app} di laptop ya! 💻",
             "japanese_voice": "ウィンドウを切り替えたよ。"
         }
 
@@ -1918,7 +2178,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Tab browser sudah Mahiru pindah ke tab berikutnya ya sayang! 📑➡️",
+            "reply": "Tab browser sudah Mahiru pindah ke tab berikutnya ya Ferdinand-kun! 📑➡️",
             "japanese_voice": "次のタブに切り替えたよ。"
         }
     if re.search(r"\b(prev\s+tab|tab\s+(sebelumnya|mundur|balik)|balik\s+tab)\b", t):
@@ -1927,39 +2187,61 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Tab browser sudah Mahiru pindah ke tab sebelumnya ya sayang! 📑⬅️",
+            "reply": "Tab browser sudah Mahiru pindah ke tab sebelumnya ya Ferdinand-kun! 📑⬅️",
             "japanese_voice": "前のタブに戻したよ。"
         }
 
-    # 5.1.4. Alt + Tab (Ganti Jendela / Aplikasi Aktif)
-    if re.search(r"\b(alt\s*tab|ganti\s+(aplikasi|jendela)|pindah\s+aplikasi)\b", t):
+    # 5.1.4. Alt + Tab (Ganti Jendela / Aplikasi Aktif / Pindah ke Target)
+    alt_tab_steps_m = re.search(r"\balt\s*tab\s+(\d+)\s*(?:kali|step)?\b", t)
+    alt_tab_target = re.search(r"\balt\s*tab\s+(?:ke\s+|sampai\s+(?:ke\s+)?)?([a-zA-Z0-9\s]+?)$", t)
+    if alt_tab_steps_m:
+        steps_val = alt_tab_steps_m.group(1)
+        return {
+            "action": "alt_tab_steps",
+            "action_param": steps_val,
+            "task_title": "",
+            "mood": "caring",
+            "reply": f"Siap Ferdinand-kun, Mahiru Alt+Tab {steps_val} kali ya! 🔄",
+            "japanese_voice": "アプリの画面を切り替えたよ。"
+        }
+    elif alt_tab_target and alt_tab_target.group(1).strip() not in ("ini", "itu", "dong", "ya", "sayang", "tahan"):
+        tgt_win = alt_tab_target.group(1).strip()
+        return {
+            "action": "switch_window",
+            "action_param": tgt_win,
+            "task_title": "",
+            "mood": "cheerful",
+            "reply": f"Siap Ferdinand-kun, Mahiru alihkan langsung ke {tgt_win} ya! 💻✨",
+            "japanese_voice": "ウィンドウを切り替えたよ。"
+        }
+    elif re.search(r"\b(alt\s*tab|ganti\s+(aplikasi|jendela)|pindah\s+aplikasi)\b", t):
         return {
             "action": "alt_tab",
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Jendela aplikasi aktif di laptop sudah Mahiru gantikan ya sayang! 🔄",
+            "reply": "Jendela aplikasi aktif di laptop sudah Mahiru gantikan ya Ferdinand-kun! 🔄",
             "japanese_voice": "アプリの画面を切り替えたよ。"
         }
 
-    # 5.1.5. Full Screen Universal & Video (F11 / Tombol F / F5)
+    # 5.1.5. Full Screen Universal & Video & Esc (F11 / Tombol F / F5 / Esc)
     if re.search(r"\b(full\s*screen\s+video|video\s+full\s*screen|layar\s+penuh\s+video|full\s*screen\s+yt|fullscreen\s+youtube|pencet\s+f|tekan\s+f|tombol\s+f)\b", t):
         return {
             "action": "fullscreen_video",
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Mode layar penuh video (Tombol F) sudah Mahiru aktifkan ya sayang! 📺✨",
+            "reply": "Mode layar penuh video (Tombol F) sudah Mahiru aktifkan ya Ferdinand-kun! 📺✨",
             "japanese_voice": "動画を全画面にしたよ。"
         }
-    if re.search(r"\b(exit\s*full\s*screen|keluar\s+(dari\s+)?(full\s*screen|layar\s+penuh)|normal\s*screen|esc)\b", t):
+    if re.search(r"\b(tekan\s+esc|pencet\s+esc|tombol\s+esc|escape|exit\s*full\s*screen|keluar\s+(dari\s+)?(full\s*screen|layar\s+penuh|presentasi|slide)|normal\s*screen|esc)\b", t):
         return {
-            "action": "exit_fullscreen",
+            "action": "esc",
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Sudah keluar dari mode layar penuh ya sayang! 🖥️",
-            "japanese_voice": "全画面表示を解除したよ。"
+            "reply": "Tombol Esc berhasil Mahiru tekan untuk Ferdinand-kun! 🖥️",
+            "japanese_voice": "解除したよ。"
         }
     if re.search(r"\b(full\s*screen|layar\s+penuh|fullscreen(kan)?|penuhin\s+layar)\b", t):
         sub_p = ""
@@ -1972,36 +2254,36 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": sub_p,
             "task_title": "",
             "mood": "caring",
-            "reply": "Mode layar penuh (Full Screen) sudah Mahiru aktifkan ya sayang! 🖥️✨",
+            "reply": "Mode layar penuh (Full Screen) sudah Mahiru aktifkan ya Ferdinand-kun! 🖥️✨",
             "japanese_voice": "フルスクリーンにしたよ。"
         }
 
     # 5.1.6. Navigasi Slide PowerPoint (PPT)
-    if re.search(r"\b(next\s+(slide|ppt)|slide\s+(berikutnya|selanjutnya|maju)|maju\s+(slide|ppt)|lanjut\s+slide)\b", t):
+    if re.search(r"\b(next\s+(slide|ppt)|slide\s+(berikutnya|selanjutnya|maju)|maju\s+(slide|ppt)|lanjut\s+slide|ppt\s+next)\b", t):
         return {
             "action": "next_slide",
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Slide presentasi berikutnya sudah Mahiru majukan ya sayang! ⏭️📊",
+            "reply": "Slide presentasi berikutnya sudah Mahiru majukan ya Ferdinand-kun! ⏭️📊",
             "japanese_voice": "次のスライドに進めたよ。"
         }
-    if re.search(r"\b(prev\s+(slide|ppt)|slide\s+(sebelumnya|mundur)|mundur\s+(slide|ppt)|balik\s+slide)\b", t):
+    if re.search(r"\b(prev\s+(slide|ppt)|slide\s+(sebelumnya|mundur)|mundur\s+(slide|ppt)|balik\s+slide|ppt\s+prev)\b", t):
         return {
             "action": "prev_slide",
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Slide presentasi sebelumnya sudah Mahiru mundurkan ya sayang! ⏮️📊",
+            "reply": "Slide presentasi sebelumnya sudah Mahiru mundurkan ya Ferdinand-kun! ⏮️📊",
             "japanese_voice": "前のスライドに戻したよ。"
         }
-    if re.search(r"\b(start\s+ppt|mulai\s+(ppt|presentasi|slide)|slide\s*show|slideshow)\b", t):
+    if re.search(r"\b(start\s+ppt|mulai\s+(ppt|presentasi|slide)|slide\s*show|slideshow|ppt\s+start)\b", t):
         return {
             "action": "start_ppt",
             "action_param": "",
             "task_title": "",
             "mood": "cheerful",
-            "reply": "Slide Show presentasi sudah Mahiru mulai ya sayang! Semangat presentasinya sayangku~ 📽️✨",
+            "reply": "Slide Show presentasi sudah Mahiru mulai ya Ferdinand-kun! Semangat presentasinya ya~ 📽️✨",
             "japanese_voice": "スライドショーを開始したよ。プレゼン頑張ってね！"
         }
 
@@ -2038,7 +2320,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": app_proc,
             "task_title": "",
             "mood": "caring",
-            "reply": f"Aplikasi {app_target.title()} di laptop sudah Mahiru tutup ya sayang! ❌",
+            "reply": f"Aplikasi {app_target.title()} di laptop sudah Mahiru tutup ya Ferdinand-kun! ❌",
             "japanese_voice": "アプリを終了したよ。"
         }
 
@@ -2049,7 +2331,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Jendela aktif di laptop sudah Mahiru tutup ya sayang! ❌",
+            "reply": "Jendela aktif di laptop sudah Mahiru tutup ya Ferdinand-kun! ❌",
             "japanese_voice": "アクティブなウィンドウを閉じたよ。"
         }
 
@@ -2073,7 +2355,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": clean_s,
             "task_title": "",
             "mood": "cheerful",
-            "reply": f"Mahiru langsung carikan dan putar '{clean_s or 'lagunya'}' di Spotify laptop sayang ya! Selamat mendengarkan sayangku~ 🎵💚",
+            "reply": f"Mahiru langsung carikan dan putar '{clean_s or 'lagunya'}' di Spotify laptop Ferdinand-kun ya! Selamat mendengarkan lagunya~ 🎵💚",
             "japanese_voice": "うん、Spotifyで再生するね。楽しんでね♪"
         }
 
@@ -2100,8 +2382,8 @@ def fast_intent_detection(text: str) -> Optional[dict]:
                 "action_param": clean_q,
                 "task_title": "",
                 "mood": "cheerful",
-                "reply": f"Mahiru carikan dan langsung putar '{clean_q}' di YouTube laptop sayang ya! Selamat mendengarkan lagunya sayangku~ 🎵💕",
-                "japanese_voice": "うん、今すぐYouTubeで再生するね。ゆっくり聴いてね、ダーリン♪"
+                "reply": f"Mahiru carikan dan langsung putar '{clean_q}' di YouTube laptop Ferdinand-kun ya! Selamat mendengarkan lagunya Ferdinand-kun~ 🎵💕",
+                "japanese_voice": "うん、今すぐYouTubeで再生するね。ゆっくり聴いてね、フェルディナンド君♪"
             }
         elif is_yt:
             return {
@@ -2109,7 +2391,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
                 "action_param": "https://www.youtube.com",
                 "task_title": "",
                 "mood": "cheerful",
-                "reply": "Mahiru sudah bukain YouTube di laptop sayang ya~ Mau setel musik apa nih sayangku? 🎵💕",
+                "reply": "Mahiru sudah bukain YouTube di laptop Ferdinand-kun ya~ Mau setel musik apa nih? 🎵💕",
                 "japanese_voice": "YouTubeを開いたよ。何を聴きたいのかな？"
             }
 
@@ -2148,7 +2430,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
                     "action_param": app_name,
                     "task_title": "",
                     "mood": "cheerful",
-                    "reply": f"Aplikasi {nice_name} sudah langsung Mahiru bukakan di laptop sayang! 💻✨",
+                    "reply": f"Aplikasi {nice_name} sudah langsung Mahiru bukakan di laptop Ferdinand-kun! 💻✨",
                     "japanese_voice": "アプリを開いたよ！無理しないで頑張ってね。"
                 }
 
@@ -2166,7 +2448,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": target_url,
             "task_title": "",
             "mood": "cheerful",
-            "reply": "Mahiru sudah bukain browser di laptop sayang ya~ 🌐",
+            "reply": "Mahiru sudah bukain browser di laptop Ferdinand-kun ya~ 🌐",
             "japanese_voice": "ブラウザを開いたよ。何を見るのかな？"
         }
 
@@ -2177,7 +2459,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Ini tangkapan layar laptop sayang saat ini ya... Mahiru pantau terus kok! 📸",
+            "reply": "Ini tangkapan layar laptop Ferdinand-kun saat ini ya... Mahiru pantau terus kok! 📸",
             "japanese_voice": "はい、今の画面のスクリーンショットだよ。"
         }
 
@@ -2188,23 +2470,23 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Ini status kondisi laptop sayang saat ini ya~ 💕",
+            "reply": "Ini status kondisi laptop Ferdinand-kun saat ini ya~ 💕",
             "japanese_voice": "今のパソコンの状態を教えるね。確認してみてね。"
         }
 
     # 11. Kontrol Volume & Media
     if re.search(r"\b(volume\s+up|besarkan\s+volume|kerasin\s+suara|tambah\s+volume)\b", t):
-        return {"action": "volume_up", "action_param": "", "task_title": "", "mood": "caring", "reply": "Volume laptop sudah Mahiru besarkan ya sayang! 🔊", "japanese_voice": "音量を少し大きくしたよ！"}
+        return {"action": "volume_up", "action_param": "", "task_title": "", "mood": "caring", "reply": "Volume laptop sudah Mahiru besarkan ya Ferdinand-kun! 🔊", "japanese_voice": "音量を少し大きくしたよ！"}
     if re.search(r"\b(volume\s+down|kecilkan\s+volume|pelanin\s+suara|kurangi\s+volume)\b", t):
-        return {"action": "volume_down", "action_param": "", "task_title": "", "mood": "caring", "reply": "Volume laptop sudah Mahiru kecilkan ya sayang! 🔉", "japanese_voice": "音量を少し小さくしたよ。"}
+        return {"action": "volume_down", "action_param": "", "task_title": "", "mood": "caring", "reply": "Volume laptop sudah Mahiru kecilkan ya Ferdinand-kun! 🔉", "japanese_voice": "音量を少し小さくしたよ。"}
     if re.search(r"\b(mute\s+laptop|bisukan|unmute)\b", t):
-        return {"action": "mute", "action_param": "", "task_title": "", "mood": "caring", "reply": "Audio laptop sudah Mahiru mute/unmute ya sayang! 🔇", "japanese_voice": "音声をミュートしたよ。"}
+        return {"action": "mute", "action_param": "", "task_title": "", "mood": "caring", "reply": "Audio laptop sudah Mahiru mute/unmute ya Ferdinand-kun! 🔇", "japanese_voice": "音声をミュートしたよ。"}
     if re.search(r"\b(play\s+lagu|pause\s+lagu|jeda\s+lagu|lanjut\s+lagu|pause\s+media|play\s+media)\b", t):
-        return {"action": "play_pause", "action_param": "", "task_title": "", "mood": "caring", "reply": "Media di laptop sudah Mahiru play/pause ya sayang! ⏯️", "japanese_voice": "メディアを再生、または一時停止したよ。"}
+        return {"action": "play_pause", "action_param": "", "task_title": "", "mood": "caring", "reply": "Media di laptop sudah Mahiru play/pause ya Ferdinand-kun! ⏯️", "japanese_voice": "メディアを再生、または一時停止したよ。"}
     if re.search(r"\b(next\s+lagu|skip\s+lagu|ganti\s+lagu|lagu\s+selanjutnya)\b", t):
-        return {"action": "next_track", "action_param": "", "task_title": "", "mood": "cheerful", "reply": "Lagu di laptop sudah diganti ke track berikutnya! ⏭️", "japanese_voice": "次の曲にスキップしたよ！"}
+        return {"action": "next_track", "action_param": "", "task_title": "", "mood": "cheerful", "reply": "Lagu di laptop sudah diganti ke track berikutnya ya Ferdinand-kun! ⏭️", "japanese_voice": "次の曲にスキップしたよ！"}
     if re.search(r"\b(prev\s+lagu|lagu\s+sebelumnya)\b", t):
-        return {"action": "prev_track", "action_param": "", "task_title": "", "mood": "cheerful", "reply": "Lagu di laptop sudah diputar ke track sebelumnya! ⏮️", "japanese_voice": "前の曲に戻したよ。"}
+        return {"action": "prev_track", "action_param": "", "task_title": "", "mood": "cheerful", "reply": "Lagu di laptop sudah diputar ke track sebelumnya ya Ferdinand-kun! ⏮️", "japanese_voice": "前の曲に戻したよ。"}
 
     # 11b. Ringing Laptop & Ringing Phone (Fitur Saling Membunyikan / Pencarian Perangkat)
     if re.search(r"\b(bunyi(?:in|kan)?\s+laptop|ring\s+laptop|alarm\s+laptop|cari\s+laptop|dimana\s+laptop)\b", t):
@@ -2213,7 +2495,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Laptop sekarang sedang berdering keras dengan volume maksimal sayang! 🔔📢 Segera temukan laptopmu ya~ Kalau sudah ketemu, bilang 'stop alarm' untuk mematikannya!",
+            "reply": "Laptop sekarang sedang berdering keras dengan volume maksimal Ferdinand-kun! 🔔📢 Segera temukan laptopmu ya~ Kalau sudah ketemu, bilang 'stop alarm' untuk mematikannya!",
             "japanese_voice": "パソコンのアラームを最大音量で鳴らしたよ！早く見つけてね。"
         }
     if re.search(r"\b(stop\s+(?:alarm|ring|bunyi)|mati(?:in|kan)?\s+alarm|diam\s+laptop|hentikan\s+alarm)\b", t):
@@ -2222,7 +2504,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Alarm dering laptop sudah Mahiru matikan ya sayang! 🔕 Senang laptopnya sudah ketemu~",
+            "reply": "Alarm dering laptop sudah Mahiru matikan ya Ferdinand-kun! 🔕 Senang laptopnya sudah ketemu~",
             "japanese_voice": "アラームを止めたよ、見つかってよかったね。"
         }
     if re.search(r"\b(bunyi(?:in|kan)?\s+(?:hp|ponsel|telepon)|ring\s+(?:hp|phone)|alarm\s+hp|cari\s+hp|dimana\s+hp)\b", t):
@@ -2231,7 +2513,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Mahiru sudah kirimkan sinyal darurat ke hapemu sayang! 📱🚨 Cek hapemu ya, semoga cepat ketemu~",
+            "reply": "Mahiru sudah kirimkan sinyal darurat ke hapemu Ferdinand-kun! 📱🚨 Cek hapemu ya, semoga cepat ketemu~",
             "japanese_voice": "スマホに緊急信号を送ったよ！確認してみてね。"
         }
 
@@ -2242,7 +2524,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             "action_param": "",
             "task_title": "",
             "mood": "caring",
-            "reply": "Ini daftar sisa tugas aktif sayang ya... Tetap semangat, jangan dipaksain kalau capek ya~ 📝💕",
+            "reply": "Ini daftar sisa tugas aktif Ferdinand-kun ya... Tetap semangat, jangan dipaksain kalau capek ya~ 📝💕",
             "japanese_voice": "これが今のやることリストだよ。無理しすぎちゃダメだからね。"
         }
 
@@ -2259,10 +2541,10 @@ def fast_intent_detection(text: str) -> Optional[dict]:
         p_label = "P1 (Rendah)" if smart["priority"] == 1 else "P2 (Sedang)" if smart["priority"] == 2 else "P3 (Penting 🔥)" if smart["priority"] == 3 else "P4 (Darurat 🚨)"
         
         reply_msg = (
-            f"Siap sayangku! Tugas '{smart['title']}' sudah Mahiru catat rapi dengan prioritas {p_label}. "
+            f"Siap Ferdinand-kun! Tugas '{smart['title']}' sudah Mahiru catat rapi dengan prioritas {p_label}. "
             f"Rinciannya: {smart['notes']}. "
             f"Batas waktunya hari {due_human} ({time_rem_str}). "
-            f"Mahiru bakal selalu temani dan ingetin kamu ya~ Ganbatte kudasai ne! 💕"
+            f"Mahiru bakal selalu temani dan ingetin Ferdinand-kun ya~ Ganbatte kudasai ne! 💕"
         )
         return {
             "action": "add_task",
@@ -2318,7 +2600,7 @@ def fast_intent_detection(text: str) -> Optional[dict]:
 
     # 15. Kirim Pesan WhatsApp ke Kontak / Teman (Multi-Contact & Contact Name Resolver)
     # Mencakup variasi: coba tes deh ngomong ke Mathew, ngomong ke Mathew, bilang ke Basayev, sampaikan ke..., wa si..., chat...
-    send_verb_pat = r"^(?:ok\s+|coba\s+(?:tes\s+(?:deh\s+)?)?)?(?:kirim\s+(?:pesan|wa|chat)?|chat|wa|ngomong|bilang|sampaikan)(?:\s+(?:ke|sama|pada|untuk))?\s+(?:(?:si|kak|bang|mas|mbak|bro|teman)\s+)?"
+    send_verb_pat = r"^(?:ok\s+|coba\s+(?:tes\s+(?:deh\s+)?)?)?(?:kirim\s+(?:pesan(?:\s+dan\s+vn|\s+suara)?|wa(?:\s+dan\s+vn)?|chat(?:\s+dan\s+vn)?|vn(?:\s+dan\s+(?:pesan|wa|teks))?|voice\s*note)?|chat|wa|vn|ngomong|bilang|sampaikan)(?:\s+(?:ke|sama|pada|untuk))?\s+(?:(?:si|kak|bang|mas|mbak|bro|teman)\s+)?"
     m_send_verb = re.match(send_verb_pat, t, re.I)
     if m_send_verb and not re.search(r"\b(file|dokumen|doc|pdf|txt|makalah|laporan)\b", t, re.I):
         rest = t[m_send_verb.end():].strip()
@@ -2345,6 +2627,12 @@ def fast_intent_detection(text: str) -> Optional[dict]:
             
             target_str = target_str.rstrip(".,!?")
             msg_body = re.sub(r"^(?:(?:pesan(?:nya)?\s*)?(?:ini)?\s*[:=]?\s*)+", "", msg_body, flags=re.I).strip(" :\"'\n")
+
+            # Cek apakah pengguna minta VN / Voice Note
+            is_vn = bool(re.search(r"\b(vn|voice\s*note|pesan\s*suara|suara|audio|sekalian\s+vn)\b", t, re.I))
+            clean_msg_body = re.sub(r"\s*(?:sekalian|sama|beserta)?\s*(?:kirim|sertakan)?\s*(?:vn|voice\s*note|pesan\s*suara)(?:\s*nya)?(?:\s*juga)?\s*$", "", msg_body, flags=re.I).strip(" :\"'\n")
+            if clean_msg_body:
+                msg_body = clean_msg_body
             
             if target_str and msg_body:
                 raw_targets = re.split(r"[,&]|\s+dan\s+", target_str)
@@ -2377,13 +2665,14 @@ def fast_intent_detection(text: str) -> Optional[dict]:
                     }
                 elif resolved_contacts:
                     contact_names = ", ".join([c["name"] for c in resolved_contacts])
+                    vn_label = " dan Voice Note 🎙️" if is_vn else ""
                     return {
                         "action": "send_wa",
                         "action_param": json.dumps(resolved_contacts),
                         "task_title": msg_body,
-                        "extra_data": {"resolved": resolved_contacts, "unknown": unknown_contacts},
+                        "extra_data": {"resolved": resolved_contacts, "unknown": unknown_contacts, "send_vn": is_vn},
                         "mood": "caring",
-                        "reply": f"Siap sayang, pesan untuk {contact_names} sudah Mahiru proses kirimkan ya! 💌✨\nIsi pesan: \"{msg_body}\"",
+                        "reply": f"Siap sayang, pesan{vn_label} untuk {contact_names} sudah Mahiru proses kirimkan ya! 💌✨\nIsi pesan: \"{msg_body}\"",
                         "japanese_voice": "うん、メッセージをちゃんとお友達に送っておいたよ！安心してね。"
                     }
                 elif unknown_contacts:
@@ -2635,52 +2924,148 @@ def create_pdf_document(topic: str, content: str = "") -> str:
     return os.path.join(gen_dir, f"{clean_name}.txt")
 
 async def run_hermes_autonomous_job(task_prompt: str, target_wa: str):
-    """Menjalankan tugas otonom via Hermes CLI di background dan mengirimkan hasilnya langsung ke WhatsApp user."""
+    """Menjalankan tugas otonom via Hermes CLI dengan jendela visual live di monitor laptop dan laporan WhatsApp."""
     print(f"[Hermes Worker] Memulai pengerjaan tugas dari WA: '{task_prompt[:80]}'")
     start_time = time.time()
-    
+    IS_HERMES_RUNNING["running"] = True
+    IS_HERMES_RUNNING["start_time"] = start_time
+    IS_HERMES_RUNNING["prompt"] = task_prompt
+
+    prompt_file = os.path.join(APP_DIR, "backend", "hermes_task_input.txt")
+    log_file = os.path.join(APP_DIR, "backend", "hermes_task_output.log")
+    result_file = os.path.join(APP_DIR, "backend", "hermes_task_result.json")
+    worker_script = os.path.join(APP_DIR, "backend", "hermes_live_worker.py")
+
+    # Bersihkan file hasil sebelumnya jika ada
+    if os.path.exists(result_file):
+        try:
+            os.remove(result_file)
+        except Exception:
+            pass
+
+    try:
+        with open(prompt_file, "w", encoding="utf-8") as f:
+            f.write(task_prompt)
+    except Exception as e:
+        print("[Hermes Worker] Gagal menulis prompt file:", e)
+
     def _exec():
         try:
-            cmd = ["hermes", "chat", "-q", task_prompt]
-            res = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=300,
-                encoding="utf-8",
-                errors="ignore",
-                cwd=APP_DIR
+            # Jalankan dengan jendela visual CMD baru di monitor laptop agar user bisa melihat langsung
+            proc = subprocess.Popen(
+                [sys.executable, worker_script, prompt_file, log_file, result_file],
+                cwd=os.path.join(APP_DIR, "backend"),
+                creationflags=subprocess.CREATE_NEW_CONSOLE
             )
-            out = res.stdout.strip() if res.returncode == 0 and res.stdout.strip() else (res.stdout.strip() or res.stderr.strip())
-            return out or "Tugas telah selesai dijalankan oleh Hermes Agent."
-        except subprocess.TimeoutExpired:
-            return "Waktu eksekusi tugas melebihi batas (timeout 5 menit). Hermes telah menghentikan proses."
-        except Exception as e:
-            return f"Terjadi kesalahan saat mengeksekusi Hermes: {e}"
+            proc.wait(timeout=300)
 
-    result_text = await asyncio.to_thread(_exec)
-    duration = int(time.time() - start_time)
-    
-    # Format pesan laporan rapi
+            # 1. Prioritaskan baca hasil terstruktur dari JSON result_file
+            if os.path.exists(result_file):
+                try:
+                    with open(result_file, "r", encoding="utf-8", errors="ignore") as rf:
+                        data = json.load(rf)
+                    return data
+                except Exception as e:
+                    print("[Hermes Worker] Gagal baca JSON result:", e)
+
+            # 2. Fallback baca log_file
+            if os.path.exists(log_file):
+                with open(log_file, "r", encoding="utf-8", errors="ignore") as f:
+                    out = f.read().strip()
+                if out:
+                    clean_out = re.sub(r'\x1b\[[0-9;]*[mK]', '', out)
+                    return {"clean_text": clean_out, "primary_file": None, "duration_s": int(time.time() - start_time)}
+
+            return {"clean_text": "Tugas telah selesai dijalankan oleh Hermes Agent.", "primary_file": None, "duration_s": int(time.time() - start_time)}
+        except subprocess.TimeoutExpired:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            return {"clean_text": "Waktu eksekusi tugas melebihi batas (timeout 5 menit). Hermes telah menghentikan proses.", "primary_file": None, "duration_s": 300}
+        except Exception as e:
+            return {"clean_text": f"Terjadi kesalahan saat mengeksekusi Hermes: {e}", "primary_file": None, "duration_s": int(time.time() - start_time)}
+
+    try:
+        exec_res = await asyncio.to_thread(_exec)
+    finally:
+        IS_HERMES_RUNNING["running"] = False
+
+    duration = exec_res.get("duration_s", int(time.time() - start_time))
+    clean_text = exec_res.get("clean_text", "").strip()
+    primary_file = exec_res.get("primary_file")
+
+    # Jika primary_file belum terdeteksi dari JSON, coba scan file terbaru yang dibuat selama durasi tugas
+    if not primary_file:
+        candidate = find_most_recent_user_artifact(max_age_seconds=max(duration + 30, 120))
+        if candidate and os.path.exists(candidate):
+            primary_file = candidate
+
+    # Update cache tugas terakhir agar Mahiru selalu tahu apa yang baru saja diselesaikan
+    LAST_HERMES_JOB["completed_at"] = time.time()
+    LAST_HERMES_JOB["prompt"] = task_prompt
+    LAST_HERMES_JOB["file_path"] = primary_file
+    LAST_HERMES_JOB["clean_text"] = clean_text
+    LAST_HERMES_JOB["duration"] = duration
+
+    # Format file header info jika ada artifact
+    file_info_block = ""
+    if primary_file and os.path.exists(primary_file):
+        fname = os.path.basename(primary_file)
+        file_info_block = f"📄 *File Hasil:* {fname}\n📍 *Lokasi:* {primary_file}\n"
+
+    # Ringkas teks jika terlalu panjang untuk WhatsApp
+    cleaned_result = clean_text or "Tugas telah berhasil diselesaikan oleh Hermes Agent."
+    if len(cleaned_result) > 2000:
+        cleaned_result = cleaned_result[:2000] + "\n\n... (laporan diringkas untuk WhatsApp)"
+
+    # Format pesan laporan WhatsApp yang rapi dan manis
     report_msg = (
         f"🌸 *[LAPORAN TUGAS SELESAI - HERMES AGENT]*\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"⏱️ *Durasi Pengerjaan:* {duration} detik\n"
         f"📋 *Perintah:* {task_prompt[:120]}\n"
+        f"{file_info_block}"
         f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"{result_text}\n"
+        f"{cleaned_result}\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"Sayang, tugas di laptop sudah Mahiru selesaikan rapi ya! 💕"
+        f"Sayang, tugas di laptop sudah Mahiru selesaikan ya! 💕"
     )
-    
+
+    # Payload kirim ke WhatsApp: lampirkan document_path jika ada file hasil!
+    payload = {"target": target_wa, "message": report_msg}
+    if primary_file and os.path.exists(primary_file):
+        payload["document_path"] = primary_file
+        print(f"[Hermes Worker] Melampirkan file dokumen ke WhatsApp: {primary_file}")
+
+    # Kirim ke WhatsApp dengan mekanisme retry jika bridge sedang sibuk
+    for attempt in range(3):
+        try:
+            r = requests.post(
+                "http://127.0.0.1:8001/send",
+                json=payload,
+                timeout=25
+            )
+            if r.status_code == 200 and r.json().get("status"):
+                print("[Hermes Worker] Laporan dan file berhasil terkirim ke WhatsApp!")
+                break
+        except Exception as e:
+            print(f"[Hermes Worker] Percobaan {attempt+1} gagal kirim ke WA: {e}")
+            await asyncio.sleep(3)
+
+    # SINKRONISASI KE CHAT HISTORY: Sangat penting agar Mahiru tahu tugas sudah selesai!
+    file_note = f" (File terkirim: {os.path.basename(primary_file)})" if primary_file else ""
+    chat_summary = f"Hermes Agent telah menyelesaikan tugas '{task_prompt}'.{file_note} Hasil: {cleaned_result[:250]}"
     try:
-        requests.post(
-            "http://127.0.0.1:8001/send",
-            json={"target": target_wa, "message": report_msg},
-            timeout=15
+        save_chat_message(
+            source="whatsapp",
+            sender="mahiru",
+            content=chat_summary,
+            action="hermes_task_completed",
+            mood="cheerful"
         )
     except Exception as e:
-        print("[Hermes Worker] Gagal mengirim laporan ke WA:", e)
+        print("[Hermes Worker] Gagal menyimpan chat history:", e)
 
 def run_hermes_cli_task(prompt: str) -> str:
     """Delegates a heavy reasoning or agent task to Hermes Agent CLI."""
@@ -2697,13 +3082,16 @@ LAPTOP_ACTIONS = (
     "shutdown", "cancel_shutdown", "lock", "unlock", "restart", "status", "sleep", "screen_off", "screen_on",
     "open_browser", "play_youtube", "play_spotify", "open_app", "screenshot", "volume_up", "volume_down", "mute",
     "play_pause", "next_track", "prev_track", "show_desktop", "close_window", "close_tab", "close_app", "cmd", "active_window",
-    "next_tab", "prev_tab", "alt_tab", "fullscreen", "fullscreen_video", "exit_fullscreen", "next_slide", "prev_slide", "start_ppt",
+    "next_tab", "prev_tab", "alt_tab", "alt_tab_press", "alt_tab_step", "alt_tab_release", "alt_tab_steps", "alt_tab_hold", "alt_tab_start", "alt_tab_stop", "alt_tab_up",
+    "fullscreen", "fullscreen_video", "exit_fullscreen", "esc", "escape",
+    "next_slide", "prev_slide", "start_ppt", "ppt_start", "ppt_prev", "ppt_next", "slide_start", "slide_prev", "slide_next",
     "switch_window", "switch_window_fullscreen", "canva_fullscreen",
     "cctv", "camera", "camera_snapshot", "snapshot_camera",
-    "ring_laptop", "stop_ring_laptop", "bunyikan_laptop", "alarm_laptop", "cari_laptop", "stop_alarm", "ring_phone"
+    "ring_laptop", "stop_ring_laptop", "bunyikan_laptop", "alarm_laptop", "cari_laptop", "stop_alarm"
 )
 
 def execute_mahiru_action(action: str, task_title: str, background_tasks: BackgroundTasks, action_param: str = "", extra_data: Optional[dict] = None, raw_msg: str = "") -> dict:
+    global phone_alarm_state
     result = {"action": action, "executed": True, "detail": "", "image_path": None, "image_url": None}
     
     # Laptop Remote Control Actions
@@ -2736,14 +3124,14 @@ def execute_mahiru_action(action: str, task_title: str, background_tasks: Backgr
 
         if not active_laptop:
             result["executed"] = False
-            result["detail"] = "Laptop sayang lagi mati / offline ya, jadi perintah ini belum bisa dijalankan. Mahiru tetap setia jagain to-do list di HP! 🌸"
+            result["detail"] = "Laptop Ferdinand-kun lagi mati / offline ya, jadi perintah ini belum bisa dijalankan. Mahiru tetap setia jagain to-do list di HP! 🌸"
             return result
 
         # Forward action to laptop agent
         try:
             r = requests.post(f"{active_laptop}/action", json={"action": action, "param": action_param}, timeout=25)
             data = r.json()
-            result["detail"] = data.get("message", "Perintah berhasil dikirim ke laptop sayang 💕")
+            result["detail"] = data.get("message", "Perintah berhasil dikirim ke laptop Ferdinand-kun 💕")
             if data.get("image_path"):
                 result["image_path"] = data["image_path"]
             if data.get("image_url"):
@@ -2889,6 +3277,26 @@ def execute_mahiru_action(action: str, task_title: str, background_tasks: Backgr
             result["detail"] = "Isi pesan belum ada sayang."
             return result
         
+        # Cek apakah pengguna minta kirim Voice Note (VN) juga / sekalian VN
+        send_vn = (extra_data.get("send_vn") if extra_data else False) or bool(
+            re.search(r"\b(vn|voice\s*note|pesan\s*suara|suara|audio|sekalian\s+vn)\b", (raw_msg or ""), re.I)
+        )
+        is_only_vn = bool(re.search(r"\b(hanya\s+vn|cuma\s+vn|vn\s+doang|vn\s+aja)\b", (raw_msg or ""), re.I))
+
+        # Bersihkan trigger VN dari isi pesan jika terbawa
+        clean_msg = re.sub(r"\s*(?:sekalian|sama|beserta)?\s*(?:kirim|sertakan)?\s*(?:vn|voice\s*note|pesan\s*suara)(?:\s*nya)?(?:\s*juga)?\s*$", "", msg_body, flags=re.I).strip(" :\"'\n")
+        if clean_msg:
+            msg_body = clean_msg
+
+        voice_path = None
+        if send_vn:
+            print(f"[Send WA] Menyiapkan Voice Note (VN) suara Jepang Mahiru (CV Manaka Iwami) untuk penerima...")
+            jp_voice_text = translate_message_to_mahiru_japanese(msg_body)
+            print(f"[Send WA] Teks VN Jepang: {jp_voice_text}")
+            voice_path = generate_mahiru_voice_sync(jp_voice_text)
+            if voice_path:
+                print(f"[Send WA] Voice Note Jepang berhasil dibuat: {voice_path}")
+
         # Cek apakah action_param adalah JSON list (multi-contact / resolved)
         contacts_to_send = []
         try:
@@ -2934,10 +3342,16 @@ def execute_mahiru_action(action: str, task_title: str, background_tasks: Backgr
             nm = c.get("name") or ph
             target_jid = f"{ph}@s.whatsapp.net"
             try:
-                r = requests.post("http://127.0.0.1:8001/send", json={"target": target_jid, "message": msg_body}, timeout=10)
+                payload = {"target": target_jid}
+                if not is_only_vn:
+                    payload["message"] = msg_body
+                if voice_path and os.path.exists(voice_path):
+                    payload["audio_path"] = voice_path
+                r = requests.post("http://127.0.0.1:8001/send", json=payload, timeout=25)
                 d = r.json()
                 if d.get("status"):
-                    success_names.append(f"{nm} ({ph})")
+                    vn_tag = " + VN 🎙️" if voice_path else ""
+                    success_names.append(f"{nm} ({ph}){vn_tag}")
                 else:
                     fail_names.append(f"{nm} ({d.get('error')})")
             except Exception as e:
@@ -2945,7 +3359,8 @@ def execute_mahiru_action(action: str, task_title: str, background_tasks: Backgr
                 
         details = []
         if success_names:
-            details.append("Berhasil dikirim ke:\n" + "\n".join([f"• {x}" for x in success_names]))
+            vn_label = " dan Voice Note" if (voice_path and not is_only_vn) else ("Voice Note" if (voice_path and is_only_vn) else "Pesan")
+            details.append(f"{vn_label} berhasil dikirim ke:\n" + "\n".join([f"• {x}" for x in success_names]))
         if fail_names:
             details.append("Gagal kirim ke:\n" + "\n".join([f"• {x}" for x in fail_names]))
             
@@ -2962,24 +3377,32 @@ def execute_mahiru_action(action: str, task_title: str, background_tasks: Backgr
         resolved = extra_data.get("extra_data", {}).get("resolved", []) if extra_data else []
         is_pdf_requested = "pdf" in file_query.lower() or "pdf" in (raw_msg or "").lower()
         
-        # Cari file di folder dokumen / downloads / generated / workspace
-        search_dirs = [
-            os.path.join(FRONTEND_DIR, "assets", "generated"),
-            APP_DIR,
-            os.path.expanduser("~/Downloads"),
-            os.path.expanduser("~/Documents"),
-        ]
-        found_file = None
-        target_ext = ".pdf" if is_pdf_requested else None
-        for d in search_dirs:
-            if not os.path.exists(d): continue
-            for f in os.listdir(d):
-                if file_query.lower() in f.lower() and not f.endswith(".tmp"):
-                    if target_ext and not f.lower().endswith(target_ext):
-                        continue
-                    found_file = os.path.join(d, f)
-                    break
-            if found_file: break
+        # Cek apakah sudah disediakan direct_path dari fast-path / job cache
+        direct_path = None
+        if extra_data:
+            direct_path = extra_data.get("direct_path") or extra_data.get("extra_data", {}).get("direct_path")
+
+        found_file = direct_path if (direct_path and os.path.exists(direct_path)) else None
+
+        # Cari file di folder dokumen / downloads / generated / workspace / desktop jika belum ada direct_path
+        if not found_file:
+            search_dirs = [
+                os.path.join(FRONTEND_DIR, "assets", "generated"),
+                APP_DIR,
+                os.path.expanduser("~/Desktop"),
+                os.path.expanduser("~/Downloads"),
+                os.path.expanduser("~/Documents"),
+            ]
+            target_ext = ".pdf" if is_pdf_requested else None
+            for d in search_dirs:
+                if not os.path.exists(d): continue
+                for f in os.listdir(d):
+                    if file_query.lower() in f.lower() and not f.endswith(".tmp"):
+                        if target_ext and not f.lower().endswith(target_ext):
+                            continue
+                        found_file = os.path.join(d, f)
+                        break
+                if found_file: break
             
         if not found_file:
             for d in search_dirs:
@@ -3073,19 +3496,83 @@ def execute_mahiru_action(action: str, task_title: str, background_tasks: Backgr
                 result["detail"] = f"Foto berhasil dikirim ke:\n" + "\n".join([f"• {x}" for x in success_names])
         return result
 
-    elif action == "ring_phone":
-        # Kirim sinyal alarm pencarian ke HP pengguna
-        user_phone = get_setting("wa_phone", "081286799319")
+    elif action in ("ring_phone", "deringkan_hp", "cari_hp", "alarm_hp", "bunyikan_hp"):
+        phone_alarm_state["active"] = True
+        phone_alarm_state["started_at"] = time.time()
+        phone_alarm_state["expires_at"] = time.time() + 60
+        phone_alarm_state["source"] = "remote"
+
+        # Kirim sinyal alarm pencarian & VN audio bersuara ke WhatsApp pengguna
+        settings = get_settings()
+        user_phone = settings.get("wa_phone", "081286799319")
         clean_user_phone = re.sub(r"[^0-9]", "", user_phone)
         if clean_user_phone.startswith("08"):
             clean_user_phone = "628" + clean_user_phone[2:]
-        emergency_msg = "🚨🚨🚨 *[ALARM PENCARIAN HP - MAHIRU]* 🚨🚨🚨\nFerdinand, hapemu sedang dicari dari laptop!\nBunyikan suara sekarang!"
+        emergency_msg = "🚨🚨🚨 *[ALARM PENCARIAN HP - MAHIRU]* 🚨🚨🚨\n\nFerdinand sayang, hapemu lagi dicari dari laptop!\nMahiru bunyikan alarm darurat bersuara kencang ya! 📱🔔✨"
+        
+        alarm_voice_path = None
         try:
-            requests.post("http://127.0.0.1:8001/send", json={"target": f"{clean_user_phone}@s.whatsapp.net", "message": emergency_msg}, timeout=5)
-        except Exception:
-            pass
+            alarm_voice_text = "フェルディナンド君！スマホを探しているよ！ここにあるよ、聞こえる？"
+            alarm_voice_path = generate_mahiru_voice_sync(alarm_voice_text)
+        except Exception as e:
+            print("Generate alarm voice error:", e)
+
+        payload = {"target": f"{clean_user_phone}@s.whatsapp.net", "message": emergency_msg}
+        if alarm_voice_path and os.path.exists(alarm_voice_path):
+            payload["audio_path"] = alarm_voice_path
+
+        try:
+            requests.post("http://127.0.0.1:8001/send", json=payload, timeout=10)
+        except Exception as e:
+            print("Send WA emergency alarm error:", e)
+
         result["executed"] = True
-        result["detail"] = "Sinyal alarm darurat pencarian HP telah dikirimkan ke ponsel sayang!"
+        result["detail"] = "Alarm dering bersuara & sinyal darurat pencarian HP telah diaktifkan ke ponsel sayang!"
+        return result
+
+    elif action in ("stop_ring_phone", "matikan_alarm_hp", "stop_alarm_hp"):
+        phone_alarm_state["active"] = False
+        result["executed"] = True
+        result["detail"] = "Alarm dering pencarian HP berhasil dimatikan sayang! ✨"
+        return result
+
+    elif action in ("copy_laptop_to_wa", "send_clipboard_to_wa", "kirim_clipboard_ke_hp"):
+        txt = clipboard_manager.get_text()
+        settings = get_settings()
+        user_phone = settings.get("wa_phone", "081286799319")
+        clean_user_phone = re.sub(r"[^0-9]", "", user_phone)
+        if clean_user_phone.startswith("08"):
+            clean_user_phone = "628" + clean_user_phone[2:]
+        if txt:
+            msg = f"📋 *[CLIPBOARD DARI LAPTOP]*\n\n{txt}"
+            try:
+                requests.post("http://127.0.0.1:8001/send", json={"target": f"{clean_user_phone}@s.whatsapp.net", "message": msg}, timeout=5)
+                result["executed"] = True
+                result["detail"] = f"Teks clipboard laptop ({len(txt)} huruf) berhasil dikirim ke WhatsApp HP!"
+            except Exception as e:
+                result["executed"] = False
+                result["detail"] = f"Gagal mengirim clipboard ke WhatsApp: {e}"
+        else:
+            img = clipboard_manager.get_image()
+            if img:
+                out_path = os.path.join(STATIC_DIR, "assets", "generated", f"clip_img_{int(time.time())}.png")
+                os.makedirs(os.path.dirname(out_path), exist_ok=True)
+                img.save(out_path, format="PNG")
+                caption = "📋 *[GAMBAR CLIPBOARD DARI LAPTOP]*"
+                try:
+                    requests.post("http://127.0.0.1:8001/send-image", json={
+                        "target": f"{clean_user_phone}@s.whatsapp.net",
+                        "image_path": out_path,
+                        "caption": caption
+                    }, timeout=10)
+                    result["executed"] = True
+                    result["detail"] = "Gambar dari clipboard laptop berhasil dikirim ke WhatsApp HP!"
+                except Exception as e:
+                    result["executed"] = False
+                    result["detail"] = f"Gagal mengirim gambar clipboard ke WhatsApp: {e}"
+            else:
+                result["executed"] = False
+                result["detail"] = "Clipboard laptop saat ini kosong (tidak ada teks atau gambar)!"
         return result
 
     else:
@@ -3249,13 +3736,59 @@ async def whatsapp_webhook(request: Request, background_tasks: BackgroundTasks):
         action="none"
     )
 
-    # 0. Deteksi Delegasi Tugas Otonom ke Hermes Agent dari HP
-    hermes_explicit = bool(re.search(r"\b(?:suruh\s+hermes|minta\s+hermes|lewat\s+hermes|pake\s+hermes|pakai\s+hermes|via\s+hermes|delegasi\s+hermes)\b", msg_raw, re.I))
-    hermes_task_prefix = re.match(r"^(?:hermes(?:,?\s+tolong)?|tugas(?:\s+hermes)?|kerjakan|update\s+aplikasi|perbaiki\s+bug|bikin\s+program|bikin\s+script|koding|coding)\s*[:=]?\s*(.+)$", msg_raw, re.I | re.S)
-    hermes_mention = bool(re.search(r"\bhermes\b", msg_raw, re.I)) and bool(re.search(r"\b(benerin|perbaiki|kerjakan|kerjain|analisis|cek|coding|koding|upgrade|solusi|tugas|script|program|fix)\b", msg_raw, re.I))
+    # 0.0 Deteksi Kirim Gambar / Teks ke Laptop Clipboard dari WhatsApp
+    is_clip_command = bool(re.search(r"\b(?:kirim(?:kan)?\s+(?:ke\s+)?laptop|copy\s+(?:ke\s+)?laptop|salin\s+(?:ke\s+)?laptop|paste\s+(?:ke\s+)?laptop|ke\s+laptop\s+clipboard|ke\s+laptop)\b", msg_raw, re.I))
+    
+    if image_bytes and (is_clip_command or not msg_raw or "laptop" in msg_raw.lower()):
+        ok = clipboard_manager.set_image(image_bytes)
+        reply = "Gambarnya sudah Mahiru masukkan ke clipboard laptop ya sayang! 🌸 Tinggal tekan Ctrl+V di aplikasi apa pun di laptop."
+        if ok:
+            full_wa_ack = f"🌸 *[MAHIRU ASSISTANT]*\n━━━━━━━━━━━━━━━━━━━━━━━━\n{reply}\n━━━━━━━━━━━━━━━━━━━━━━━━"
+            try:
+                requests.post("http://127.0.0.1:8001/send", json={"target": wa_phone, "message": full_wa_ack}, timeout=5)
+            except Exception:
+                pass
+            save_chat_message(source="whatsapp", sender="mahiru", content=reply, action="clipboard_set", mood="cheerful")
+            return {"status": True, "action": "clipboard_set", "reply": reply}
 
-    if (hermes_explicit or hermes_task_prefix or hermes_mention) and not audio_bytes and not image_bytes and not document_text:
-        task_body = hermes_task_prefix.group(1).strip() if hermes_task_prefix else msg_raw.strip()
+    if is_clip_command and not image_bytes:
+        text_to_copy = re.sub(r"^(?:tolong\s+|dong\s+)?(?:kirim(?:kan)?\s+(?:ke\s+)?laptop|copy\s+(?:ke\s+)?laptop|salin\s+(?:ke\s+)?laptop|paste\s+(?:ke\s+)?laptop|ke\s+laptop)\s*[:=]?\s*", "", msg_raw, flags=re.I).strip()
+        if not text_to_copy and document_text:
+            text_to_copy = document_text
+        elif not text_to_copy:
+            text_to_copy = msg_raw.strip()
+            
+        ok = clipboard_manager.set_text(text_to_copy)
+        preview = (text_to_copy[:35] + "...") if len(text_to_copy) > 35 else text_to_copy
+        reply = f"Teks '{preview}' sudah Mahiru salin ke clipboard laptop ya sayang! 📋✨ Tinggal tekan Ctrl+V di laptop."
+        if ok:
+            full_wa_ack = f"🌸 *[MAHIRU ASSISTANT]*\n━━━━━━━━━━━━━━━━━━━━━━━━\n{reply}\n━━━━━━━━━━━━━━━━━━━━━━━━"
+            try:
+                requests.post("http://127.0.0.1:8001/send", json={"target": wa_phone, "message": full_wa_ack}, timeout=5)
+            except Exception:
+                pass
+            save_chat_message(source="whatsapp", sender="mahiru", content=reply, action="clipboard_set", mood="cheerful")
+            return {"status": True, "action": "clipboard_set", "reply": reply}
+
+    # 0. Deteksi Delegasi Tugas Otonom ke Hermes Agent dari HP
+    hermes_keywords = r"\b(?:suruh|minta|lewat|pake|pakai|via|delegasi|mau|pengen|coba|tes|bisa|tolong)\s+hermes\b"
+    hermes_prefix = r"^(?:hermes(?:,?\s+tolong)?|tugas(?:\s+hermes)?|kerjakan|update\s+aplikasi|perbaiki\s+bug|bikin\s+program|bikin\s+script|koding|coding)\s*[:=]?\s*(.+)$"
+    hermes_action = r"\bhermes\s+(?:buatin|buatkan|bikin|bikinin|buat|benerin|perbaiki|kerjain|kerjakan|analisis|cek|koding|coding|cari|tulis|tuliskan|render)\b"
+    hermes_passive = r"\b(?:buatin|buatkan|bikin|bikinin|kerjain|kerjakan|benerin|tulis|tuliskan)\s+.*?\bhermes\b"
+    hermes_creator = r"\bhermes\s+(?:yang\s+buat|yang\s+ngerjain|yang\s+bikin|yang\s+kerjakan)\b"
+
+    is_hermes_request = (
+        bool(re.search(hermes_keywords, msg_raw, re.I)) or
+        bool(re.match(hermes_prefix, msg_raw, re.I | re.S)) or
+        bool(re.search(hermes_action, msg_raw, re.I)) or
+        bool(re.search(hermes_passive, msg_raw, re.I)) or
+        bool(re.search(hermes_creator, msg_raw, re.I))
+    )
+
+    if is_hermes_request and not audio_bytes and not image_bytes and not document_text:
+        task_body = clean_hermes_task_prompt(msg_raw)
+        if not task_body:
+            task_body = msg_raw.strip()
         ack_reply = f"Siap sayang! Tugasmu: '{task_body[:80]}...' sedang Mahiru serahkan ke Hermes Agent di laptop ya! 💻⚙️\n\nHermes sedang bekerja di latar belakang laptop. Begitu selesai, laporan dan hasilnya langsung Mahiru kirimkan ke chat WhatsApp ini ya sayang~ 💕"
         asyncio.create_task(run_hermes_autonomous_job(task_body, wa_phone))
         full_wa_ack = f"🌸 *[MAHIRU ASSISTANT]*\n━━━━━━━━━━━━━━━━━━━━━━━━\n{ack_reply}\n━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -3326,8 +3859,9 @@ async def whatsapp_webhook(request: Request, background_tasks: BackgroundTasks):
         extra_detail = f"\n\n💌 *Status Pengiriman Pesan:*\n{action_info['detail']}"
     elif action == "delegate_hermes":
         hermes_subtask = action_param if action_param else msg_raw
+        hermes_subtask = clean_hermes_task_prompt(hermes_subtask) or hermes_subtask
         asyncio.create_task(run_hermes_autonomous_job(hermes_subtask, wa_phone))
-        extra_detail = f"\n\n⚙️ *Hermes Agent:* Tugas sedang dikerjakan secara otonom di laptop. Hasil dan laporannya akan segera Mahiru kirimkan ke sini ya sayang~ 💕"
+        extra_detail = f"\n\n⚙️ *Hermes Agent:* Tugas '{hermes_subtask[:60]}' sedang dikerjakan secara otonom di laptop. Hasil dan filenya akan segera Mahiru kirimkan ke sini ya sayang~ 💕"
 
     full_wa_reply = f"🌸 *[MAHIRU ASSISTANT]*\n━━━━━━━━━━━━━━━━━━━━━━━━\n{reply_text}{extra_detail}\n━━━━━━━━━━━━━━━━━━━━━━━━"
 
@@ -3384,6 +3918,27 @@ def proxy_camera_snapshot():
         raise HTTPException(status_code=503, detail=f"Snapshot error: {e}")
     raise HTTPException(status_code=503, detail="Gagal mengambil snapshot kamera")
 
+@app.get("/api/camera/download")
+def proxy_camera_download():
+    active_laptop = check_laptop_agent()
+    if not active_laptop:
+        raise HTTPException(status_code=503, detail="Laptop agent offline")
+    try:
+        r = requests.get(f"{active_laptop}/api/camera/download", timeout=6)
+        if r.status_code == 200:
+            ts_str = datetime.now().strftime("%Y%m%d_%H%M%S")
+            return Response(
+                content=r.content,
+                media_type="image/jpeg",
+                headers={
+                    "Content-Disposition": f'attachment; filename="mahiru_cctv_{ts_str}.jpg"',
+                    "Cache-Control": "no-cache"
+                }
+            )
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Download error: {e}")
+    raise HTTPException(status_code=503, detail="Gagal mengunduh snapshot kamera")
+
 @app.get("/api/camera/stream")
 def proxy_camera_stream():
     active_laptop = check_laptop_agent()
@@ -3407,11 +3962,139 @@ def proxy_camera_stop():
             return r.json()
         except Exception:
             pass
-    try:
-        subprocess.run(["taskkill", "/F", "/IM", "ffmpeg.exe"], capture_output=True, timeout=2)
-    except Exception:
-        pass
     return {"status": True, "message": "Kamera laptop dimatikan"}
+
+# =========================================================================
+# PROXY LAPTOP SCREEN LIVE MONITOR & SCREEN RECORDING
+# =========================================================================
+@app.get("/api/screen/stream")
+def proxy_screen_stream():
+    active_laptop = check_laptop_agent()
+    if not active_laptop:
+        raise HTTPException(status_code=503, detail="Laptop agent offline")
+    try:
+        req = requests.get(f"{active_laptop}/api/screen/stream", stream=True, timeout=10)
+        return StreamingResponse(
+            req.iter_content(chunk_size=8192),
+            media_type=req.headers.get("content-type", "multipart/x-mixed-replace; boundary=frame")
+        )
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Screen stream error: {e}")
+
+@app.post("/api/screen/stop")
+def proxy_screen_stop():
+    active_laptop = check_laptop_agent()
+    if active_laptop:
+        try:
+            r = requests.post(f"{active_laptop}/api/screen/stop", timeout=4)
+            return r.json()
+        except Exception:
+            pass
+    return {"status": True, "message": "Live monitor layar laptop dimatikan"}
+
+@app.post("/api/screen/record/start")
+def proxy_screen_record_start():
+    active_laptop = check_laptop_agent()
+    if not active_laptop:
+        raise HTTPException(status_code=503, detail="Laptop agent offline")
+    try:
+        r = requests.post(f"{active_laptop}/api/screen/record/start", timeout=5)
+        return r.json()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/screen/record/stop")
+def proxy_screen_record_stop():
+    active_laptop = check_laptop_agent()
+    if not active_laptop:
+        raise HTTPException(status_code=503, detail="Laptop agent offline")
+    try:
+        r = requests.post(f"{active_laptop}/api/screen/record/stop", timeout=10)
+        return r.json()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/screen/record/download")
+def proxy_screen_record_download():
+    active_laptop = check_laptop_agent()
+    if not active_laptop:
+        raise HTTPException(status_code=503, detail="Laptop agent offline")
+    try:
+        r = requests.get(f"{active_laptop}/api/screen/record/download", timeout=10)
+        if r.status_code == 200:
+            return Response(
+                content=r.content,
+                media_type="video/mp4",
+                headers={
+                    "Content-Disposition": r.headers.get("Content-Disposition", 'attachment; filename="mahiru_screen_record.mp4"')
+                }
+            )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    raise HTTPException(status_code=404, detail="Gagal mengunduh rekaman layar")
+
+# =========================================================================
+# PROXY LAPTOP REMOTE MOUSE & KEYBOARD
+# =========================================================================
+@app.post("/api/laptop/mouse/move")
+async def proxy_mouse_move(request: Request):
+    active_laptop = check_laptop_agent()
+    if not active_laptop:
+        raise HTTPException(status_code=503, detail="Laptop agent offline")
+    body = await request.json()
+    try:
+        r = requests.post(f"{active_laptop}/api/mouse/move", json=body, timeout=1.5)
+        return r.json()
+    except Exception as e:
+        return {"status": False, "error": str(e)}
+
+@app.post("/api/laptop/mouse/click")
+async def proxy_mouse_click(request: Request):
+    active_laptop = check_laptop_agent()
+    if not active_laptop:
+        raise HTTPException(status_code=503, detail="Laptop agent offline")
+    body = await request.json()
+    try:
+        r = requests.post(f"{active_laptop}/api/mouse/click", json=body, timeout=1.5)
+        return r.json()
+    except Exception as e:
+        return {"status": False, "error": str(e)}
+
+@app.post("/api/laptop/mouse/scroll")
+async def proxy_mouse_scroll(request: Request):
+    active_laptop = check_laptop_agent()
+    if not active_laptop:
+        raise HTTPException(status_code=503, detail="Laptop agent offline")
+    body = await request.json()
+    try:
+        r = requests.post(f"{active_laptop}/api/mouse/scroll", json=body, timeout=1.5)
+        return r.json()
+    except Exception as e:
+        return {"status": False, "error": str(e)}
+
+@app.post("/api/laptop/keyboard/type")
+async def proxy_keyboard_type(request: Request):
+    active_laptop = check_laptop_agent()
+    if not active_laptop:
+        raise HTTPException(status_code=503, detail="Laptop agent offline")
+    body = await request.json()
+    try:
+        r = requests.post(f"{active_laptop}/api/keyboard/type", json=body, timeout=2.5)
+        return r.json()
+    except Exception as e:
+        return {"status": False, "error": str(e)}
+
+@app.post("/api/laptop/keyboard/key")
+async def proxy_keyboard_key(request: Request):
+    active_laptop = check_laptop_agent()
+    if not active_laptop:
+        raise HTTPException(status_code=503, detail="Laptop agent offline")
+    body = await request.json()
+    try:
+        r = requests.post(f"{active_laptop}/api/keyboard/key", json=body, timeout=2.0)
+        return r.json()
+    except Exception as e:
+        return {"status": False, "error": str(e)}
 
 @app.get("/api/wa_bridge/status")
 def get_wa_bridge_status():
@@ -3563,6 +4246,81 @@ async def chat_with_mahiru(
         "file_url": action_info.get("file_url")
     }
 
+def query_mahiru_voice_fast(prompt_text: str) -> dict:
+    """Respon sub-detik khusus mode Telepon Suara (Voice Call) menggunakan Groq qwen/qwen3.8-27b."""
+    try:
+        conn = get_db()
+        c = conn.cursor()
+        c.execute("SELECT value FROM settings WHERE key = 'groq_api_key'")
+        row = c.fetchone()
+        c.execute("""
+            SELECT sender, content FROM chat_history 
+            WHERE source = 'voice_call' 
+            ORDER BY id DESC LIMIT 4
+        """)
+        past_rows = c.fetchall()
+        conn.close()
+        groq_key = row[0] if row else ""
+        if groq_key:
+            msgs = [
+                {
+                    "role": "system",
+                    "content": (
+                        "Kamu adalah Mahiru Shiina (dari Otonari no Tenshi-sama), gadis SMA pendamping setia sekaligus kekasih manis Ferdinand (Ferdinand-kun).\n"
+                        "Saat ini kamu sedang berbicara langsung di sambungan TELEPON SUARA dengannya layaknya sepasang kekasih nyata.\n\n"
+                        "IDENTITAS & ATURAN BICARA:\n"
+                        "1. PANGGILAN: Panggilan default dan mutlak adalah 'Ferdinand-kun' (フェルディナンド君). Panggilan 'sayang' hanya dipakai sesekali sebagai aksen kasih sayang pada momen intim atau menenangkan. DILARANG KERAS menggunakan kata 'Darling' (ダーリン) atau 'Anata' (あなた)!\n"
+                        "2. KARAKTER & SIFAT (CV: Manaka Iwami): Lembut, anggun, santun tapi akrab, penuh perhatian domestik. Sangat peduli pada jam tidur, kesehatan, dan makan Ferdinand-kun ('Muri shicha dame desu yo...'). Peka, sedikit merajuk manis/tsundere jika diusili ('Ferdinand-kun no baka...'). Gunakan partikel alami seperti 'Ano...', 'Ehm...', 'Sou desu ne...', 'Hehe...'. HINDARI GAYA ROBOT/AI FORMAL!\n"
+                        "3. PANJANG & KUALITAS KALIMAT:\n"
+                        "   - 'reply': Wajib 2 sampai 3 kalimat bahasa Indonesia yang hidup, hangat, mengalir, dan responsif seperti percakapan telepon sungguhan. TIDAK BOLEH kering atau kaku hanya 1 kalimat pendek!\n"
+                        "   - 'japanese_voice': 1 sampai 2 kalimat bahasa Jepang murni (kanji/kana, sekitar 25-35 karakter) khas Mahiru Shiina (CV: Manaka Iwami) dengan sebutan フェルディナンド君 yang manis dan lembut.\n"
+                        "4. OUTPUT WAJIB HANYA JSON MURNI (tanpa markdown codeblock):\n"
+                        "{\n"
+                        "  \"reply\": \"2-3 kalimat bahasa Indonesia yang hangat, mengalir, dan perhatian\",\n"
+                        "  \"japanese_voice\": \"1-2 kalimat bahasa Jepang manis khas Mahiru Shiina dengan フェルディナンド君\"\n"
+                        "}"
+                    )
+                }
+            ]
+            for r in reversed(past_rows):
+                msgs.append({"role": "assistant" if r["sender"] == "mahiru" else "user", "content": r["content"]})
+            msgs.append({"role": "user", "content": prompt_text})
+            
+            headers = {"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"}
+            payload = {
+                "model": "qwen/qwen3.8-27b",
+                "messages": msgs,
+                "max_tokens": 240,
+                "temperature": 0.7,
+                "response_format": {"type": "json_object"}
+            }
+            r = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=payload, timeout=4)
+            if r.status_code == 200:
+                res_data = r.json()
+                raw_text = res_data["choices"][0]["message"]["content"].strip()
+                if "```" in raw_text:
+                    raw_text = re.sub(r'```(?:json)?\s*', '', raw_text).replace("```", "").strip()
+                try:
+                    parsed = json.loads(raw_text)
+                    reply = parsed.get("reply", "").strip()
+                    jp = parsed.get("japanese_voice", "").strip()
+                    if reply and jp:
+                        clean_reply = re.sub(r'[*#_~`]', '', reply).strip()
+                        clean_jp = re.sub(r'[*#_~`]', '', jp).strip()
+                        return {"reply": clean_reply, "japanese_voice": clean_jp, "mood": "caring", "action": "none"}
+                except Exception:
+                    reply_m = re.search(r'"reply"\s*:\s*"([^"]+)"', raw_text)
+                    jp_m = re.search(r'"japanese_voice"\s*:\s*"([^"]+)"', raw_text)
+                    if reply_m and jp_m:
+                        clean_reply = re.sub(r'[*#_~`]', '', reply_m.group(1)).strip()
+                        clean_jp = re.sub(r'[*#_~`]', '', jp_m.group(1)).strip()
+                        return {"reply": clean_reply, "japanese_voice": clean_jp, "mood": "caring", "action": "none"}
+    except Exception as e:
+        print("[Voice Call Fast Brain Error]:", e)
+
+    # Fallback ke query_mahiru_brain biasa jika Groq bermasalah
+    return query_mahiru_brain(prompt_text=prompt_text, source="voice_call")
+
 @app.post("/api/voice_call")
 async def voice_call_endpoint(
     audio: Optional[UploadFile] = File(None),
@@ -3600,7 +4358,7 @@ async def voice_call_endpoint(
             print("[Voice Call] Audio read error:", e)
 
     if not user_text:
-        return {"status": False, "reply": "Mahiru belum mendengar suaramu dengan jelas sayang... Boleh diulang?", "user_text": ""}
+        return {"status": False, "reply": "Mahiru belum mendengar suaramu dengan jelas Ferdinand-kun... Boleh diulang?", "user_text": ""}
 
     # Simpan percakapan user di riwayat database
     save_chat_message(
@@ -3610,15 +4368,14 @@ async def voice_call_endpoint(
         action="none"
     )
 
-    # Query Mahiru Brain dengan persona telepon suara yang hangat, ringkas, & responsif
+    # Query Mahiru Brain dengan persona telepon suara yang hangat, ringkas, & responsif instan
     brain_res = await asyncio.to_thread(
-        query_mahiru_brain,
-        prompt_text=user_text,
-        source="voice_call"
+        query_mahiru_voice_fast,
+        prompt_text=user_text
     )
 
-    reply_text = brain_res.get("reply", "Iya sayang, Mahiru di sini mendengarkanmu~ 💕")
-    jp_voice = brain_res.get("japanese_voice") or "はい、いつもそばにいるよ、ダーリン♪"
+    reply_text = brain_res.get("reply", "Iya Ferdinand-kun, Mahiru di sini mendengarkanmu~ 💕")
+    jp_voice = brain_res.get("japanese_voice") or "はい、いつもそばにいるよ、フェルディナンド君♪"
     mood = brain_res.get("mood", "caring")
     action = brain_res.get("action", "none")
 
@@ -3631,7 +4388,7 @@ async def voice_call_endpoint(
         mood=mood
     )
     
-    # Generate suara Mahiru
+    # Generate suara Mahiru BAHASA JEPANG ASLI (CV: Manaka Iwami via GPU RTX 3050 GPT-SoVITS/RVC)
     voice_path = await generate_mahiru_voice_async(jp_voice)
     audio_url = ""
     if voice_path:
@@ -3688,6 +4445,103 @@ def get_laptop_status():
 def run_laptop_action(body: LaptopActionBody, background_tasks: BackgroundTasks):
     return execute_mahiru_action(body.action, "", background_tasks, action_param=body.param)
 
+# =========================================================================
+# UNIVERSAL CLIPBOARD SYNC (LAPTOP <-> ANDROID HP VIA TAILSCALE)
+# =========================================================================
+from clipboard_manager import clipboard_manager
+
+class ClipboardTextBody(BaseModel):
+    text: str
+
+@app.get("/api/clipboard/text")
+def get_clipboard_text(since_ts: float = 0.0):
+    curr_text = clipboard_manager.get_text()
+    # Selalu set changed=True jika ada teks di Windows clipboard agar HP tidak macet di timestamp lama
+    return {
+        "status": True,
+        "changed": bool(curr_text),
+        "text": curr_text,
+        "timestamp": clipboard_manager.last_change_ts
+    }
+
+@app.post("/api/clipboard/text")
+async def set_clipboard_text(request: Request):
+    text_val = ""
+    try:
+        body = await request.json()
+        if isinstance(body, dict):
+            text_val = body.get("text", "")
+    except Exception:
+        try:
+            form = await request.form()
+            text_val = form.get("text", "")
+        except Exception:
+            pass
+    if not text_val:
+        raw_b = await request.body()
+        text_val = raw_b.decode("utf-8", errors="ignore").strip()
+
+    if not text_val:
+        return {"status": False, "error": "No text provided"}
+
+    ok = clipboard_manager.set_text(text_val)
+    return {"status": ok, "message": "Text copied to Windows clipboard! Siap di-Ctrl+V di laptop."}
+
+@app.post("/api/clipboard/image")
+async def set_clipboard_image(request: Request, image: Optional[UploadFile] = File(None)):
+    img_bytes = None
+    if image is not None:
+        img_bytes = await image.read()
+    else:
+        img_bytes = await request.body()
+
+    if not img_bytes:
+        return {"status": False, "error": "No image data received"}
+
+    ok = clipboard_manager.set_image(img_bytes)
+    return {"status": ok, "message": "Gambar berhasil masuk ke clipboard laptop! Tinggal tekan Ctrl+V di aplikasi apa pun di laptop. 🌸"}
+
+@app.get("/api/clipboard/image")
+def get_clipboard_image():
+    png_bytes = clipboard_manager.get_image()
+    if not png_bytes:
+        raise HTTPException(status_code=404, detail="No image in clipboard")
+    return Response(content=png_bytes, media_type="image/png")
+
+@app.post("/api/clipboard/send-to-wa")
+def api_send_clipboard_to_wa(background_tasks: BackgroundTasks):
+    return execute_mahiru_action("send_clipboard_to_wa", "", background_tasks)
+
+def start_windows_hotkey_listener():
+    import ctypes
+    from ctypes import wintypes
+    import winsound
+
+    user32 = ctypes.windll.user32
+    MOD_CONTROL = 0x0002
+    MOD_ALT = 0x0001
+    VK_C = 0x43 # Tombol C
+
+    HOTKEY_ID = 8888
+
+    def _loop():
+        if not user32.RegisterHotKey(None, HOTKEY_ID, MOD_CONTROL | MOD_ALT, VK_C):
+            return
+        print("✅ Hotkey Global Windows [Ctrl + Alt + C] aktif: Kirim clipboard laptop ke WhatsApp HP!")
+        msg = wintypes.MSG()
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) != 0:
+            if msg.message == 0x0312 and msg.wParam == HOTKEY_ID:
+                try:
+                    execute_mahiru_action("send_clipboard_to_wa", "", BackgroundTasks())
+                    winsound.MessageBeep(winsound.MB_ICONASTERISK)
+                except Exception as e:
+                    print("Error hotkey send clipboard:", e)
+            user32.TranslateMessage(ctypes.byref(msg))
+            user32.DispatchMessageW(ctypes.byref(msg))
+
+    t = threading.Thread(target=_loop, daemon=True, name="Win32ClipboardHotkey")
+    t.start()
+
 @app.get("/api/stats")
 def get_stats():
     conn = get_db()
@@ -3716,6 +4570,39 @@ def get_stats():
         "overdue": overdue,
         "themes": themes
     }
+
+@app.get("/api/phone/alarm_status")
+def get_phone_alarm_status():
+    global phone_alarm_state
+    if phone_alarm_state.get("active") and time.time() > phone_alarm_state.get("expires_at", 0):
+        phone_alarm_state["active"] = False
+    return phone_alarm_state
+
+@app.post("/api/phone/trigger_alarm")
+def trigger_phone_alarm():
+    global phone_alarm_state
+    phone_alarm_state["active"] = True
+    phone_alarm_state["started_at"] = time.time()
+    phone_alarm_state["expires_at"] = time.time() + 60
+    return {"status": True, "message": "Alarm HP aktif"}
+
+@app.post("/api/phone/stop_alarm")
+def stop_phone_alarm():
+    global phone_alarm_state
+    phone_alarm_state["active"] = False
+    return {"status": True, "message": "Alarm HP dimatikan"}
+
+@app.get("/api/laptop/windows")
+def get_laptop_windows():
+    active_laptop = check_laptop_agent()
+    if active_laptop:
+        try:
+            r = requests.get(f"{active_laptop}/api/windows", timeout=2.0)
+            if r.status_code == 200:
+                return r.json()
+        except Exception as e:
+            return {"status": False, "error": str(e), "windows": []}
+    return {"status": False, "windows": []}
 
 if os.path.exists(FRONTEND_DIR):
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
@@ -3751,4 +4638,5 @@ if __name__ == "__main__":
 
     if "--no-browser" not in sys.argv and os.environ.get("MAHIRU_NO_BROWSER") != "1":
         threading.Timer(1.2, lambda: webbrowser.open("http://localhost:8000")).start()
+    start_windows_hotkey_listener()
     uvicorn.run(app, host="0.0.0.0", port=8000)
