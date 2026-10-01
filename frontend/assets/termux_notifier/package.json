@@ -1,0 +1,11 @@
+{
+  "name": "mahiru-termux-notifier",
+  "version": "1.0.0",
+  "description": "Mahiru Assistant 24/7 Lightweight WhatsApp Text Notifier for Termux",
+  "main": "bridge.js",
+  "dependencies": {
+    "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "express": "^5.2.1",
+    "pino": "^10.3.1"
+  }
+}

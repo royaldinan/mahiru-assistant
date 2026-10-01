@@ -19,7 +19,7 @@ sleep 1
 cd ~
 mkdir -p mahiru && cd mahiru
 echo "📥 Mengunduh bundle aplikasi Mahiru..."
-wget -q --show-progress -O mahiru.zip "https://laptop-f9mtud9o.tailc4e1ca.ts.net/static/assets/mahiru_termux.zip"
+wget -q --show-progress -O mahiru.zip "https://ferxan.tailc4e1ca.ts.net/static/assets/mahiru_termux.zip"
 unzip -o -q mahiru.zip
 rm mahiru.zip
 

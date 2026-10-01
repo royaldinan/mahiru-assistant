@@ -2,6 +2,11 @@ package com.ferdinand.taskflow
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.net.Uri
+import android.os.Environment
+import android.webkit.CookieManager
+import android.webkit.URLUtil
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -50,7 +55,7 @@ class MainActivity : AppCompatActivity() {
 
     private val PREFS_NAME = "TaskFlowPrefs"
     private val KEY_SERVER_URL = "server_url"
-    private val DEFAULT_SERVER_URL = "https://laptop-f9mtud9o.tailc4e1ca.ts.net"
+    private val DEFAULT_SERVER_URL = "https://ferxan.tailc4e1ca.ts.net"
 
     private var currentServerUrl: String = ""
 
@@ -83,7 +88,7 @@ class MainActivity : AppCompatActivity() {
         // Load saved server URL from SharedPreferences
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val saved = prefs.getString(KEY_SERVER_URL, null)
-        if (saved == null || saved.contains("127.0.0.1") || saved.contains("localhost") || saved == "http://100.89.31.33:8000") {
+        if (saved == null || saved.contains("127.0.0.1") || saved.contains("localhost") || saved == "http://100.89.31.33:8000" || saved.contains("laptop-f9mtud9o")) {
             currentServerUrl = DEFAULT_SERVER_URL
             prefs.edit().putString(KEY_SERVER_URL, DEFAULT_SERVER_URL).apply()
         } else {
@@ -126,6 +131,29 @@ class MainActivity : AppCompatActivity() {
         settings.mediaPlaybackRequiresUserGesture = false
 
         webView.addJavascriptInterface(WebAppInterface(), "Android")
+
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
+            try {
+                val filename = URLUtil.guessFileName(url, contentDisposition, mimetype)
+                val request = DownloadManager.Request(Uri.parse(url)).apply {
+                    setMimeType(mimetype)
+                    val cookies = CookieManager.getInstance().getCookie(url)
+                    if (!cookies.isNullOrEmpty()) {
+                        addRequestHeader("cookie", cookies)
+                    }
+                    addRequestHeader("User-Agent", userAgent)
+                    setDescription("Mengunduh berkas dari Mahiru Assistant...")
+                    setTitle(filename)
+                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+                }
+                val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                dm.enqueue(request)
+                Toast.makeText(applicationContext, "Mengunduh $filename ke folder Download...", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(applicationContext, "Gagal mengunduh: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -288,13 +316,13 @@ class MainActivity : AppCompatActivity() {
         val input = EditText(this).apply {
             setText(currentServerUrl)
             setSelection(text.length)
-            hint = "https://laptop-f9mtud9o.tailc4e1ca.ts.net"
+            hint = "https://ferxan.tailc4e1ca.ts.net"
             setPadding(48, 32, 48, 32)
         }
 
         AlertDialog.Builder(this)
             .setTitle("Ubah Alamat Server")
-            .setMessage("Rekomendasi (HTTPS & Mic Aktif Otomatis):\nhttps://laptop-f9mtud9o.tailc4e1ca.ts.net\n\nAtau Tailscale IP Langsung:\nhttp://100.89.31.33:8000\nWi-Fi Lokal: http://192.168.0.106:8000")
+            .setMessage("Rekomendasi (HTTPS & Mic Aktif Otomatis):\nhttps://ferxan.tailc4e1ca.ts.net\n\nAtau Tailscale IP Langsung:\nhttp://100.89.31.33:8000\nWi-Fi Lokal: http://192.168.0.106:8000")
             .setView(input)
             .setPositiveButton("Simpan & Hubungkan") { _, _ ->
                 var newUrl = input.text.toString().trim()

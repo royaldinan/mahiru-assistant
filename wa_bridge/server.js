@@ -27,10 +27,13 @@ if (fs.existsSync(PID_FILE)) {
     try {
         const oldPid = parseInt(fs.readFileSync(PID_FILE, 'utf8').trim());
         if (oldPid && oldPid !== process.pid) {
+            console.log(`[WA Bridge] Instance lain terdeteksi (PID ${oldPid}). Mematikan instance lama...`);
             try {
-                process.kill(oldPid, 0); // cek apakah masih hidup
-                console.log(`[WA Bridge] Instance lain terdeteksi (PID ${oldPid}). Mematikan instance lama...`);
-                try { process.kill(oldPid, 'SIGKILL'); } catch (e) {}
+                if (process.platform === 'win32') {
+                    execSync(`taskkill /F /PID ${oldPid} >nul 2>&1`, { stdio: 'ignore' });
+                } else {
+                    process.kill(oldPid, 'SIGKILL');
+                }
             } catch (e) {}
         }
     } catch (e) {}
@@ -88,7 +91,60 @@ function saveProcessedMsgIds() {
 }
 setInterval(saveProcessedMsgIds, 60000);
 
-const recentUserMessages = new Map(); // key: sender_text, val: timestamp
+const recentUserMessages = new Map(); // key: sender_text -> timestamp (detik)
+const pendingMediaBatches = new Map(); // key: sender -> { timer, sender, remoteJid, pushName, items: [], caption: "" }
+
+async function flushMediaBatch(sender) {
+    const batch = pendingMediaBatches.get(sender);
+    if (!batch) return;
+    pendingMediaBatches.delete(sender);
+
+    const items = batch.items;
+    if (items.length === 0) return;
+
+    console.log(`[WA Bridge] Mengirim batch media terkonsolidasi (${items.length} item, caption: "${batch.caption || ''}") dari ${sender}...`);
+
+    const imagesBase64 = items.filter(i => i.imageBase64).map(i => i.imageBase64);
+    const documents = items.filter(i => i.documentBase64).map(i => ({ base64: i.documentBase64, name: i.documentName }));
+    const audioItem = items.find(i => i.audioBase64);
+    const audioBase64 = audioItem ? audioItem.audioBase64 : null;
+    const videoItem = items.find(i => i.videoBase64);
+    const videoBase64 = videoItem ? videoItem.videoBase64 : null;
+    const videoName = videoItem ? videoItem.videoName : null;
+    const quotedItem = items.find(i => i.quotedMessage);
+    const quotedMessage = quotedItem ? quotedItem.quotedMessage : (batch.quotedMessage || null);
+
+    const payload = {
+        sender: batch.sender,
+        remote_jid: batch.remoteJid,
+        push_name: batch.pushName,
+        message: batch.caption || "",
+        audio_base64: audioBase64,
+        audio_format: audioBase64 ? 'ogg' : null,
+        video_base64: videoBase64,
+        video_name: videoName,
+        image_base64: imagesBase64.length > 0 ? imagesBase64[imagesBase64.length - 1] : null,
+        images_base64: imagesBase64,
+        document_base64: documents.length > 0 ? documents[0].base64 : null,
+        document_name: documents.length > 0 ? documents[0].name : null,
+        documents: documents,
+        quoted_message: quotedMessage,
+        is_album: items.length > 1,
+        media_count: items.length
+    };
+
+    try {
+        const resp = await fetch(`${BACKEND_URL}/api/webhook/whatsapp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const resData = await resp.json();
+        console.log(`[WA Bridge] Batch (${items.length} media) response:`, resData.status, resData.action);
+    } catch (err) {
+        console.error('[WA Bridge] Error forwarding batch to backend:', err.message);
+    }
+}
 setInterval(() => {
     const now = Math.floor(Date.now() / 1000);
     for (const [k, v] of recentUserMessages.entries()) {
@@ -367,14 +423,17 @@ async function connectToWhatsApp() {
                 const isAudio = !!(m.message.audioMessage);
                 const isImage = !!(m.message.imageMessage);
                 const isDocument = !!(m.message.documentMessage);
-                const caption = m.message.imageMessage?.caption || m.message.documentMessage?.caption || '';
+                const isVideo = !!(m.message.videoMessage);
+                const caption = m.message.imageMessage?.caption ||
+                                m.message.videoMessage?.caption ||
+                                m.message.documentMessage?.caption || '';
                 const text = m.message.conversation ||
                              m.message.extendedTextMessage?.text ||
                              caption ||
                              '';
 
                 // Debounce pesan teks identik dari sender yang sama dalam 8 detik (cegah spam tombol/jaringan beruntun)
-                if (!isAudio && !isImage && !isDocument && text.trim()) {
+                if (!isAudio && !isImage && !isDocument && !isVideo && text.trim()) {
                     const dedupKey = `${sender}_${text.trim().toLowerCase()}`;
                     const lastSent = recentUserMessages.get(dedupKey);
                     if (lastSent && (nowSec - lastSent < 8)) {
@@ -384,7 +443,7 @@ async function connectToWhatsApp() {
                     recentUserMessages.set(dedupKey, nowSec);
                 }
 
-                console.log(`[WA Bridge] Pesan masuk dari ${sender} (${jid}, Self: ${isSelfChat}): ${isAudio ? '[Voice Note / Audio]' : isImage ? '[Gambar / Foto]' : isDocument ? '[Dokumen]' : text}`);
+                console.log(`[WA Bridge] Pesan masuk dari ${sender} (${jid}, Self: ${isSelfChat}): ${isAudio ? '[Voice Note / Audio]' : isImage ? '[Gambar / Foto]' : isVideo ? '[Video]' : isDocument ? '[Dokumen]' : text}`);
 
                 // Capture pushName if available
                 const pushName = (m.pushName || '').trim();
@@ -397,6 +456,74 @@ async function connectToWhatsApp() {
                         saveContactsStore();
                         syncContactsToBackend();
                     }
+                }
+
+                const targetRemoteJid = jid.endsWith('@lid') ? `${sender}@s.whatsapp.net` : jid;
+
+                // Ekstraksi Quoted Message (Context Info) saat pengguna me-reply pesan/media lama
+                const contextInfo = m.message.extendedTextMessage?.contextInfo ||
+                                    m.message.imageMessage?.contextInfo ||
+                                    m.message.videoMessage?.contextInfo ||
+                                    m.message.documentMessage?.contextInfo ||
+                                    m.message.audioMessage?.contextInfo;
+
+                let quotedData = null;
+                if (contextInfo && contextInfo.quotedMessage) {
+                    const qm = contextInfo.quotedMessage;
+                    const qIsAudio = !!(qm.audioMessage);
+                    const qIsImage = !!(qm.imageMessage);
+                    const qIsVideo = !!(qm.videoMessage);
+                    const qIsDoc = !!(qm.documentMessage);
+                    const qCaption = qm.imageMessage?.caption || qm.videoMessage?.caption || qm.documentMessage?.caption || '';
+                    const qText = qm.conversation || qm.extendedTextMessage?.text || qCaption || '';
+
+                    let qMediaBase64 = null;
+                    let qMediaName = null;
+                    let qMediaType = null;
+
+                    if (qIsAudio || qIsImage || qIsVideo || qIsDoc) {
+                        qMediaType = qIsAudio ? 'audio' : qIsImage ? 'image' : qIsVideo ? 'video' : 'document';
+                        try {
+                            const quotedMsgObj = {
+                                key: {
+                                    remoteJid: targetRemoteJid,
+                                    id: contextInfo.stanzaId,
+                                    participant: contextInfo.participant
+                                },
+                                message: qm
+                            };
+                            const qBuffer = await downloadMediaMessage(
+                                quotedMsgObj,
+                                'buffer',
+                                {},
+                                { logger: pino({ level: 'silent' }) }
+                            );
+                            if (qBuffer && qBuffer.length > 0) {
+                                qMediaBase64 = qBuffer.toString('base64');
+                                if (qIsDoc) {
+                                    qMediaName = qm.documentMessage?.fileName || 'document.pdf';
+                                } else if (qIsVideo) {
+                                    qMediaName = `quoted_video_${Date.now()}.mp4`;
+                                } else if (qIsAudio) {
+                                    qMediaName = `quoted_audio_${Date.now()}.ogg`;
+                                } else {
+                                    qMediaName = `quoted_image_${Date.now()}.jpg`;
+                                }
+                                console.log(`[WA Bridge] Berhasil download quoted media (${qMediaType}, ${qBuffer.length} bytes)`);
+                            }
+                        } catch (err) {
+                            console.warn('[WA Bridge] Info: Media yang di-quote tidak dapat diunduh (mungkin sudah kedaluwarsa di WA):', err.message);
+                        }
+                    }
+
+                    quotedData = {
+                        stanza_id: contextInfo.stanzaId,
+                        participant: contextInfo.participant,
+                        text: qText,
+                        media_type: qMediaType,
+                        media_base64: qMediaBase64,
+                        media_name: qMediaName
+                    };
                 }
 
                 let audioBase64 = null;
@@ -431,6 +558,24 @@ async function connectToWhatsApp() {
                     }
                 }
 
+                let videoBase64 = null;
+                let videoName = null;
+                if (isVideo) {
+                    try {
+                        const buffer = await downloadMediaMessage(
+                            m,
+                            'buffer',
+                            {},
+                            { logger: pino({ level: 'silent' }) }
+                        );
+                        videoBase64 = buffer.toString('base64');
+                        videoName = `video_${Date.now()}.mp4`;
+                        console.log(`[WA Bridge] Berhasil download video (${buffer.length} bytes)`);
+                    } catch (err) {
+                        console.error('[WA Bridge] Gagal download video:', err);
+                    }
+                }
+
                 let documentBase64 = null;
                 let documentName = null;
                 if (isDocument) {
@@ -449,9 +594,68 @@ async function connectToWhatsApp() {
                     }
                 }
 
-                // Kirim ke backend Mahiru
+                // 1. Jika pesan berupa Media (Gambar, Video, atau Dokumen): Kumpulkan ke Batch Debounce
+                if (isImage || isDocument || isVideo) {
+                    let batch = pendingMediaBatches.get(sender);
+                    if (!batch) {
+                        batch = {
+                            sender: sender,
+                            remoteJid: targetRemoteJid,
+                            pushName: pushName,
+                            items: [],
+                            caption: caption || text || "",
+                            quotedMessage: quotedData
+                        };
+                        pendingMediaBatches.set(sender, batch);
+                    }
+                    if (caption && caption.trim()) {
+                        batch.caption = caption.trim();
+                    } else if (!batch.caption && text && text.trim()) {
+                        batch.caption = text.trim();
+                    }
+                    if (quotedData && !batch.quotedMessage) {
+                        batch.quotedMessage = quotedData;
+                    }
+                    batch.items.push({
+                        msgId: msgId,
+                        imageBase64: imageBase64,
+                        videoBase64: videoBase64,
+                        videoName: videoName,
+                        documentBase64: documentBase64,
+                        documentName: documentName,
+                        quotedMessage: quotedData
+                    });
+
+                    if (batch.timer) clearTimeout(batch.timer);
+                    // Tunggu 1.5 detik: jika ada foto/file berikutnya dalam album, gabungkan jadi satu
+                    batch.timer = setTimeout(() => flushMediaBatch(sender), 1500);
+                    console.log(`[WA Bridge] Media ditampung ke batch (${batch.items.length} item). Menunggu album selesai...`);
+                    continue;
+                }
+
+                // 2. Jika pesan Teks dan sedang ada batch media yang buffering: Lampirkan teks sebagai caption batch
+                if (!isAudio && !isImage && !isDocument && !isVideo) {
+                    const batch = pendingMediaBatches.get(sender);
+                    if (batch) {
+                        batch.caption = text.trim();
+                        if (quotedData && !batch.quotedMessage) {
+                            batch.quotedMessage = quotedData;
+                        }
+                        if (batch.timer) clearTimeout(batch.timer);
+                        // Percepat pengiriman batch karena caption teks lanjutan sudah diterima
+                        batch.timer = setTimeout(() => flushMediaBatch(sender), 600);
+                        console.log(`[WA Bridge] Teks lanjutan ("${text.trim()}") ditempelkan ke batch media pending.`);
+                        continue;
+                    }
+                }
+
+                // 3. Jika pesan Voice Note / Audio dan ada batch pending, flush batch dulu lalu kirim audio
+                if (isAudio && pendingMediaBatches.has(sender)) {
+                    await flushMediaBatch(sender);
+                }
+
+                // 4. Kirim pesan biasa (Teks atau Voice Note tunggal) ke backend Mahiru
                 try {
-                    const targetRemoteJid = jid.endsWith('@lid') ? `${sender}@s.whatsapp.net` : jid;
                     const payload = {
                         sender: sender,
                         remote_jid: targetRemoteJid,
@@ -459,9 +663,12 @@ async function connectToWhatsApp() {
                         message: text,
                         audio_base64: audioBase64,
                         audio_format: isAudio ? 'ogg' : null,
+                        video_base64: videoBase64,
+                        video_name: videoName,
                         image_base64: imageBase64,
                         document_base64: documentBase64,
-                        document_name: documentName
+                        document_name: documentName,
+                        quoted_message: quotedData
                     };
 
                     const resp = await fetch(`${BACKEND_URL}/api/webhook/whatsapp`, {
@@ -538,9 +745,9 @@ app.post('/pair', async (req, res) => {
     }
 });
 
-// 2. Send Message / Audio / Image / Document Endpoint
+// 2. Send Message / Audio / Image / Document / Video Endpoint
 app.post('/send', async (req, res) => {
-    const { target, message, audio_path, image_path, document_path } = req.body;
+    const { target, message, audio_path, image_path, video_path, document_path } = req.body;
     if (!target) {
         return res.status(400).json({ status: false, error: 'Target is required' });
     }
@@ -602,7 +809,35 @@ app.post('/send', async (req, res) => {
                 console.error('[WA Bridge] Error sending document:', err);
             }
         }
-        // 1. Kirim Gambar jika ada (misal Screenshot Layar atau Foto CCTV)
+        // 1. Kirim Video jika ada (misal Rekaman Layar Layar Laptop MP4)
+        else if (video_path && fs.existsSync(video_path)) {
+            try {
+                const vidBuffer = fs.readFileSync(video_path);
+                const isTooLarge = vidBuffer.length > 60 * 1024 * 1024;
+                let sentVid;
+                if (isTooLarge) {
+                    sentVid = await sock.sendMessage(targetJid, {
+                        document: vidBuffer,
+                        mimetype: 'video/mp4',
+                        fileName: path.basename(video_path),
+                        caption: message || undefined
+                    });
+                } else {
+                    sentVid = await sock.sendMessage(targetJid, {
+                        video: vidBuffer,
+                        caption: message || undefined,
+                        mimetype: 'video/mp4'
+                    });
+                }
+                if (sentVid?.key?.id) {
+                    botSentMsgIds.add(sentVid.key.id);
+                }
+                console.log(`[WA Bridge] Video sent to ${targetJid}: ${path.basename(video_path)}`);
+            } catch (err) {
+                console.error('[WA Bridge] Error sending video:', err);
+            }
+        }
+        // 2. Kirim Gambar jika ada (misal Screenshot Layar atau Foto CCTV)
         else if (image_path && fs.existsSync(image_path)) {
             try {
                 const imgBuffer = fs.readFileSync(image_path);

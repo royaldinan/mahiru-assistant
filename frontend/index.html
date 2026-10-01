@@ -9,7 +9,7 @@
     // Silent auto-upgrade ke HTTPS Tailscale jika dibuka lewat IP Tailscale via HTTP
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       if (location.hostname.startsWith('100.') || location.hostname.includes('.ts.net')) {
-        window.location.replace('https://laptop-f9mtud9o.tailc4e1ca.ts.net' + location.pathname + location.search);
+        window.location.replace('https://ferxan.tailc4e1ca.ts.net' + location.pathname + location.search);
       }
     }
   </script>
@@ -403,10 +403,33 @@
       box-shadow: 0 6px 18px rgba(244, 63, 94, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
     }
     body.theme-cream .primary-btn *,
-    body.theme-cream [class*="bg-rose-600"] *,
-    body.theme-cream [class*="bg-rose-500"] *,
+    body.theme-cream .bg-rose-600:not(.keycap-btn):not([class*="/"]) *,
+    body.theme-cream .bg-rose-500:not(.keycap-btn):not([class*="/"]) *,
     body.theme-cream #cctvExitFsBtn * {
       color: #ffffff !important;
+    }
+    body.theme-cream .keycap-btn.bg-red-600 *,
+    body.theme-cream .keycap-btn.bg-cyan-600 *,
+    body.theme-cream .keycap-btn.bg-amber-600 * {
+      color: #ffffff !important;
+    }
+    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) {
+      color: #3b1828 !important;
+    }
+    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) * {
+      color: #3b1828 !important;
+    }
+    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) [class*="text-rose-"] {
+      color: #e11d48 !important;
+    }
+    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) [class*="text-cyan-"] {
+      color: #0284c7 !important;
+    }
+    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) [class*="text-amber-"] {
+      color: #d97706 !important;
+    }
+    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) [class*="text-emerald-"] {
+      color: #059669 !important;
     }
 
     /* 13. Mobile Bottom Navigation Bar */
@@ -811,7 +834,7 @@
       <div class="studio-panel p-4 sm:p-5 rounded-3xl space-y-3.5">
         
         <!-- Header Controls -->
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center justify-between gap-2.5">
           <div class="flex items-center gap-2.5 min-w-0">
             <div class="w-9 h-9 rounded-xl bg-pink-500/10 border border-pink-400/20 flex items-center justify-center text-pink-300 shrink-0">
               <i data-lucide="video" class="w-4 h-4"></i>
@@ -828,16 +851,12 @@
             </div>
           </div>
 
-          <!-- Action Buttons -->
-          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button onclick="toggleCctvStream()" id="cctvToggleBtn" class="primary-btn px-3.5 sm:px-4 py-2 rounded-xl text-white font-bold text-xs flex items-center gap-1.5 active:scale-95">
-              <i data-lucide="play" class="w-3.5 h-3.5 fill-white"></i>
-              <span id="cctvToggleText">Mulai Live View</span>
-            </button>
-            <button onclick="takeCctvSnapshot()" class="keycap-btn p-2 rounded-xl text-white" title="Ambil Foto Snapshot">
+          <!-- Quick Tools (Snapshot & Fullscreen) -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="takeCctvSnapshot()" class="keycap-btn p-2 rounded-xl text-white hover:text-pink-300 active:scale-95" title="Ambil Foto Snapshot">
               <i data-lucide="camera" class="w-4 h-4"></i>
             </button>
-            <button id="cctvFullscreenBtn" onclick="toggleCctvFullscreen()" class="hidden keycap-btn p-2 rounded-xl text-cyan-300" title="Layar Penuh (Fullscreen)">
+            <button id="cctvFullscreenBtn" onclick="toggleCctvFullscreen()" class="hidden keycap-btn p-2 rounded-xl text-cyan-300 hover:text-cyan-200 active:scale-95" title="Layar Penuh (Fullscreen)">
               <i data-lucide="maximize" class="w-4 h-4"></i>
             </button>
           </div>
@@ -849,9 +868,21 @@
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
             <span class="tracking-wide">CAM-01 // HP WIDE VISION HD</span>
           </div>
+
+          <!-- Live Audio Decibel & Sound Detector VU Bar -->
+          <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-black/50 border border-white/[0.08]" id="cctvAudioTelemetry" title="Deteksi Suara Mikrofon Laptop">
+            <span id="cctvAudioDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span id="cctvAudioText" class="text-[9px] sm:text-[10px] text-neutral-300">Audio: - dB</span>
+            <div class="w-10 sm:w-14 h-1.5 bg-neutral-800 rounded-full overflow-hidden flex items-center">
+              <div id="cctvAudioBar" class="h-full bg-emerald-400 w-0 transition-all duration-100"></div>
+            </div>
+            <span id="cctvSoundBadge" class="hidden text-[9px] font-bold text-rose-300 animate-pulse">SUARA!</span>
+          </div>
+
           <div class="flex items-center gap-2.5">
             <span id="cctvHudClock" class="text-amber-300 font-bold tracking-wider">--:--:-- WIB</span>
             <span id="cctvLiveIndicator" class="hidden px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold tracking-wider animate-pulse">● LIVE 30 FPS</span>
+            <span id="cctvRecIndicator" class="hidden px-2 py-0.5 rounded-md bg-red-700 text-white text-[10px] font-bold tracking-wider animate-pulse">● REC <span id="cctvRecTimer">00:00</span></span>
           </div>
         </div>
 
@@ -879,30 +910,123 @@
             </div>
             <div class="space-y-1">
               <p class="text-xs font-bold text-white tracking-wide">Kamera Pengawas Standby</p>
-              <p class="text-[11px] text-neutral-400 max-w-xs">Tekan "Mulai Live View" untuk mengaktifkan video feed langsung atau tombol kamera untuk snapshot.</p>
+              <p class="text-[11px] text-neutral-400 max-w-xs">Tekan "Mulai Live" untuk melihat video atau "Dengar Suara" untuk memantau suara ruangan secara live.</p>
             </div>
           </div>
 
         </div>
 
-        <!-- Snapshot Gallery Pill -->
-        <div id="cctvSnapshotBox" class="hidden studio-card p-3 rounded-2xl flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <img id="cctvSnapshotThumb" src="" alt="Snapshot" class="w-12 h-12 rounded-xl object-cover border border-white/[0.1] cursor-pointer hover:scale-105 transition" onclick="openImageLightbox(this.src)" />
-            <div>
-              <p class="text-xs font-bold text-white flex items-center gap-1.5">
-                <span>Foto Tangkapan Terakhir</span>
-                <span class="text-[9px] px-1.5 py-0.2 rounded bg-white/[0.08] text-neutral-300 font-mono">JPG</span>
-              </p>
-              <p class="text-[10px] text-neutral-400 font-mono" id="cctvSnapshotTime">Baru saja</p>
-            </div>
-          </div>
-          <button onclick="downloadCctvSnapshot()" id="cctvDownloadBtn" class="keycap-btn px-3.5 py-1.5 rounded-xl text-white text-xs font-semibold flex items-center gap-1.5 active:scale-95">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i>
-            <span>Unduh Foto</span>
+        <!-- Dedicated Responsive CCTV Control Deck (Mobile-First 2x2 Grid, No Overflow!) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+          <!-- 1. Mulai / Matikan Live -->
+          <button onclick="toggleCctvStream()" id="cctvToggleBtn" class="primary-btn px-3 py-2.5 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 shadow-md">
+            <i data-lucide="play" class="w-4 h-4 fill-white"></i>
+            <span id="cctvToggleText">Mulai Live</span>
+          </button>
+
+          <!-- 2. Dengar Suara Live (Live Audio Mic Stream to Phone) -->
+          <button onclick="toggleLiveAudioListening()" id="cctvListenBtn" class="keycap-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-cyan-300 border border-cyan-500/30 flex items-center justify-center gap-2 active:scale-95 hover:bg-cyan-500/10 shadow-sm" title="Dengarkan suara mikrofon laptop live di HP">
+            <i data-lucide="volume-2" class="w-4 h-4 text-cyan-400" id="cctvListenIcon"></i>
+            <span id="cctvListenText">Dengar Suara</span>
+          </button>
+
+          <!-- 3. Bicara PTT (Push-to-Talk) -->
+          <button id="cctvTalkBtn" onpointerdown="startIntercomTalk(event)" onpointerup="stopIntercomTalk(event)" onpointercancel="stopIntercomTalk(event)" class="keycap-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-amber-300 border border-amber-500/30 flex items-center justify-center gap-2 active:scale-95 select-none touch-none hover:bg-amber-500/10 shadow-sm" title="Tahan tombol ini untuk berbicara langsung ke speaker laptop Ferdinand">
+            <i data-lucide="mic" class="w-4 h-4 text-amber-400"></i>
+            <span id="cctvTalkText">Bicara (PTT)</span>
+          </button>
+
+          <!-- 4. Rekam CCTV (MP4 Video + Audio) -->
+          <button onclick="toggleCctvRecording()" id="cctvRecordBtn" class="keycap-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-300 border border-rose-500/30 flex items-center justify-center gap-2 active:scale-95 hover:bg-rose-500/10 shadow-sm" title="Mulai / Hentikan Rekam CCTV">
+            <span id="cctvRecordDot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+            <span id="cctvRecordText">Rekam CCTV</span>
           </button>
         </div>
 
+        <!-- Snapshot Gallery Pill (Mobile-Optimized & Responsive) -->
+        <div id="cctvSnapshotBox" class="hidden studio-card p-3 sm:p-4 rounded-2xl space-y-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <img id="cctvSnapshotThumb" src="" alt="Snapshot" class="w-12 h-12 rounded-xl object-cover border border-white/[0.1] cursor-pointer hover:scale-105 transition shrink-0" onclick="openImageLightbox(this.src)" />
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold text-white flex items-center gap-1.5 truncate">
+                <span>Foto Tangkapan Terakhir</span>
+                <span class="text-[9px] px-1.5 py-0.2 rounded bg-white/[0.08] text-neutral-300 font-mono">JPG</span>
+              </p>
+              <p class="text-[10px] text-neutral-400 font-mono truncate" id="cctvSnapshotTime">Baru saja</p>
+            </div>
+          </div>
+          <!-- Action Buttons: Kirim ke WhatsApp Ferdinand Saja -->
+          <div class="pt-2 border-t border-white/[0.06]">
+            <button onclick="sendMediaToMyWa('cctv')" class="w-full keycap-btn px-3 py-2.5 rounded-xl text-xs font-bold text-emerald-300 flex items-center justify-center gap-2 active:scale-95 border border-emerald-500/30 hover:bg-emerald-500/10 shadow-sm" title="Kirim foto CCTV terbaru langsung ke WhatsApp Ferdinand">
+              <i data-lucide="message-circle" class="w-4 h-4 text-emerald-400"></i>
+              <span>Kirim Foto ke WhatsApp 📲</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- CCTV Video Recording Result Box -->
+        <div id="cctvRecordBox" class="hidden studio-card p-3 sm:p-4 rounded-2xl space-y-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+              <i data-lucide="video" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold text-white flex items-center gap-1.5 truncate">
+                <span>File Rekaman CCTV Siap</span>
+                <span class="text-[9px] px-1.5 py-0.2 rounded bg-white/[0.08] text-neutral-300 font-mono">MP4</span>
+              </p>
+              <p class="text-[10px] text-neutral-400 font-mono truncate" id="cctvRecordMeta">Durasi: --s</p>
+            </div>
+          </div>
+          <!-- Action Buttons: Kirim ke WhatsApp Ferdinand Saja -->
+          <div class="pt-2 border-t border-white/[0.06]">
+            <button onclick="sendMediaToMyWa('cctv_record')" class="w-full keycap-btn px-3 py-2.5 rounded-xl text-xs font-bold text-emerald-300 flex items-center justify-center gap-2 active:scale-95 border border-emerald-500/30 hover:bg-emerald-500/10 shadow-sm" title="Kirim rekaman CCTV langsung ke WhatsApp Ferdinand">
+              <i data-lucide="message-circle" class="w-4 h-4 text-emerald-400"></i>
+              <span>Kirim Rekaman ke WhatsApp 📲</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ======================================================================= -->
+      <!-- 2. TANGKAPAN LAYAR DESKTOP (SCREENSHOT) -->
+      <!-- ======================================================================= -->
+      <div class="studio-card p-4 sm:p-5 rounded-3xl space-y-3.5 border border-cyan-500/20 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-400/20 flex items-center justify-center text-cyan-300 shrink-0">
+              <i data-lucide="image" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <h4 class="text-xs sm:text-sm font-bold text-white truncate">Tangkapan Layar Desktop (Screenshot)</h4>
+              <p class="text-[10px] text-neutral-400 font-mono truncate">Windows 11 Live Screen Grab</p>
+            </div>
+          </div>
+          
+          <!-- Responsive Action Buttons: Stacks cleanly on mobile without clipping -->
+          <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <button id="btnTakeScreenshot" onclick="triggerScreenshot()" class="primary-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5 active:scale-95 shadow-md">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+              <span>Ambil Screenshot</span>
+            </button>
+            <button onclick="sendMediaToMyWa('screenshot')" class="keycap-btn px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-300 flex items-center justify-center gap-1.5 active:scale-95 border border-emerald-500/30 hover:bg-emerald-500/10 shadow-sm" title="Kirim screenshot langsung ke WhatsApp Ferdinand">
+              <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>Kirim ke WA 📲</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="relative w-full flex items-center justify-center rounded-2xl bg-[#06070a] border border-white/[0.08] overflow-hidden min-h-[180px] shadow-inner">
+          <img id="screenshotImage" src="" alt="Screenshot Laptop" class="hidden w-full h-auto max-h-[460px] object-contain rounded-2xl cursor-pointer" onclick="openImageLightbox(this.src)" />
+          <div id="screenshotPlaceholder" class="p-8 text-center space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center mx-auto text-neutral-400">
+              <i data-lucide="monitor-down" class="w-6 h-6 text-cyan-400"></i>
+            </div>
+            <p class="text-xs font-bold text-white">Tampilan Desktop Standby</p>
+            <p class="text-[11px] text-neutral-400 max-w-xs font-sans">Tekan tombol "Ambil Screenshot" di atas untuk melihat tangkapan layar laptop saat ini secara instan.</p>
+          </div>
+        </div>
       </div>
 
       <!-- 1.1. LIVE MONITOR & REKAM LAYAR LAPTOP (CCTV LAYAR DESKTOP) -->
@@ -982,27 +1106,158 @@
 
         </div>
 
-        <!-- Recording Download Box -->
-        <div id="screenRecordBox" class="hidden studio-card p-3 rounded-2xl flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
+        <!-- Recording Download Box (Mobile-Optimized & Responsive) -->
+        <div id="screenRecordBox" class="hidden studio-card p-3 sm:p-4 rounded-2xl space-y-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
               <i data-lucide="video" class="w-5 h-5"></i>
             </div>
-            <div>
-              <p class="text-xs font-bold text-white flex items-center gap-1.5">
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold text-white flex items-center gap-1.5 truncate">
                 <span>File Rekaman Layar Siap</span>
                 <span class="text-[9px] px-1.5 py-0.2 rounded bg-white/[0.08] text-neutral-300 font-mono">MP4</span>
               </p>
-              <p class="text-[10px] text-neutral-400 font-mono" id="screenRecordMeta">Durasi: --s</p>
+              <p class="text-[10px] text-neutral-400 font-mono truncate" id="screenRecordMeta">Durasi: --s</p>
             </div>
           </div>
-          <button onclick="downloadScreenRecording()" id="screenDownloadBtn" class="keycap-btn px-3.5 py-1.5 rounded-xl text-white text-xs font-semibold flex items-center gap-1.5 active:scale-95">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i>
-            <span>Unduh MP4</span>
-          </button>
+          <!-- Action Buttons: Kirim ke WhatsApp Ferdinand Saja -->
+          <div class="pt-2 border-t border-white/[0.06]">
+            <button onclick="sendMediaToMyWa('video')" id="screenWaBtn" class="w-full keycap-btn px-3 py-2.5 rounded-xl text-xs font-bold text-emerald-300 flex items-center justify-center gap-2 active:scale-95 border border-emerald-500/30 hover:bg-emerald-500/10 shadow-sm" title="Kirim video rekaman layar laptop langsung ke WhatsApp Ferdinand">
+              <i data-lucide="message-circle" class="w-4 h-4 text-emerald-400"></i>
+              <span>Kirim Rekaman ke WhatsApp 📲</span>
+            </button>
+          </div>
         </div>
 
       </div>
+
+      <!-- Deck F: Touchpad Mouse & Remote Keyboard HP → Laptop -->
+        <div class="studio-card p-4 sm:p-5 rounded-3xl space-y-4 w-full border border-pink-500/20 shadow-xl">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-pink-500/15 border border-pink-400/30 flex items-center justify-center text-pink-300">
+                <i data-lucide="mouse-pointer" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h4 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+                  <span>Touchpad Mouse & Remote Keyboard HP → Laptop</span>
+                  <span class="text-[9px] font-mono px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30">Direct Win32</span>
+                </h4>
+                <p class="text-[10px] text-neutral-400 font-mono">Geser layar HP untuk gerakkan mouse, ketik teks untuk diketik ke laptop</p>
+              </div>
+            </div>
+            <span id="touchpadStatusText" class="text-[10px] font-mono text-emerald-400 font-semibold bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">Siap</span>
+          </div>
+
+          <!-- Touchpad Surface -->
+          <div class="space-y-2">
+            <div id="remoteTouchpad" style="touch-action: none !important; -webkit-user-select: none !important; user-select: none !important; overscroll-behavior: none !important;" 
+                 class="relative w-full h-44 sm:h-52 rounded-2xl bg-black/60 border-2 border-dashed border-pink-500/25 flex flex-col items-center justify-center select-none touch-none cursor-crosshair overflow-hidden transition-all duration-150 active:border-pink-400/60 active:bg-black/70">
+              
+              <!-- Subtle Radar dots -->
+              <div class="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#ec4899_1px,transparent_1px)] [background-size:16px_16px]"></div>
+              
+              <!-- Center Guide & Indicator -->
+              <div class="flex flex-col items-center justify-center text-center pointer-events-none space-y-2 z-10">
+                <div class="w-11 h-11 rounded-2xl bg-pink-500/10 border border-pink-400/30 flex items-center justify-center text-pink-300 shadow-inner">
+                  <i data-lucide="hand" class="w-5 h-5 animate-pulse"></i>
+                </div>
+                <div class="space-y-0.5">
+                  <p class="text-xs font-bold text-neutral-200">Sentuh & Geser Layar HP untuk Gerakkan Mouse Laptop</p>
+                  <p class="text-[10px] text-neutral-400">1 Jari Tap: Klik Kiri • 2 Jari Tap: Klik Kanan • Geser Bebas</p>
+                </div>
+              </div>
+
+              <!-- Visual Touch Ripple Indicator -->
+              <div id="touchpadRipple" class="absolute w-8 h-8 rounded-full bg-pink-400/40 border border-pink-300 pointer-events-none -translate-x-1/2 -translate-y-1/2 scale-0 transition-transform duration-100 ease-out z-20"></div>
+            </div>
+
+            <!-- Mouse Physical Buttons Bar -->
+            <div class="grid grid-cols-5 gap-2 text-xs">
+              <button onclick="sendLaptopMouseClick('left')" class="keycap-btn py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 active:scale-95 text-white hover:border-pink-400/40">
+                <i data-lucide="mouse" class="w-3.5 h-3.5 text-pink-300"></i>
+                <span class="truncate">Klik Kiri</span>
+              </button>
+              <button onclick="sendLaptopMouseClick('double')" class="keycap-btn py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 active:scale-95 text-cyan-300 hover:border-cyan-400/40">
+                <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
+                <span class="truncate">2x Dobel</span>
+              </button>
+              <button onclick="sendLaptopMouseClick('right')" class="keycap-btn py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 active:scale-95 text-purple-300 hover:border-purple-400/40">
+                <i data-lucide="mouse" class="w-3.5 h-3.5"></i>
+                <span class="truncate">Klik Kanan</span>
+              </button>
+              <button onclick="sendLaptopMouseScroll(150)" class="keycap-btn py-2.5 rounded-xl font-semibold flex items-center justify-center gap-1 active:scale-95 text-amber-300">
+                <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                <span class="truncate">Scroll ▲</span>
+              </button>
+              <button onclick="sendLaptopMouseScroll(-150)" class="keycap-btn py-2.5 rounded-xl font-semibold flex items-center justify-center gap-1 active:scale-95 text-amber-300">
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                <span class="truncate">Scroll ▼</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Remote Keyboard Section -->
+          <div class="space-y-2.5 pt-2 border-t border-white/[0.08]">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] text-pink-300 font-mono font-semibold flex items-center gap-1.5">
+                <i data-lucide="keyboard" class="w-3.5 h-3.5"></i>
+                <span>AKSES KEYBOARD LAPTOP:</span>
+              </span>
+              <span class="text-[9px] text-neutral-400 font-mono">Buka keyboard HP & ketik langsung ke laptop</span>
+            </div>
+
+            <!-- Typing Field with Live Send -->
+            <div class="flex items-center gap-2">
+              <input type="text" id="laptopKeyInput" placeholder="Ketik teks di sini untuk diketik ke laptop..." 
+                     onkeydown="handleLaptopInputKeydown(event)"
+                     class="flex-1 px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/[0.1] text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-pink-400/50" />
+              <button onclick="sendLaptopTypedText()" class="primary-btn px-4 py-2.5 rounded-xl text-white font-bold text-xs flex items-center gap-1.5 active:scale-95 shrink-0">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span>Ketik</span>
+              </button>
+            </div>
+
+            <!-- Virtual Keycaps Bar -->
+            <div class="grid grid-cols-5 sm:grid-cols-10 gap-1.5 text-xs font-mono">
+              <button onclick="sendLaptopKey('enter')" class="keycap-btn py-2 rounded-xl text-emerald-300 font-bold flex items-center justify-center gap-1 active:scale-95" title="Enter">
+                <i data-lucide="corner-down-left" class="w-3 h-3"></i>
+                <span>Enter</span>
+              </button>
+              <button onclick="sendLaptopKey('backspace')" class="keycap-btn py-2 rounded-xl text-rose-300 font-bold flex items-center justify-center gap-1 active:scale-95" title="Backspace">
+                <i data-lucide="delete" class="w-3 h-3"></i>
+                <span>Hapus</span>
+              </button>
+              <button onclick="sendLaptopKey('space')" class="keycap-btn py-2 rounded-xl text-neutral-200 flex items-center justify-center gap-1 active:scale-95" title="Spasi">
+                <span>Spasi</span>
+              </button>
+              <button onclick="sendLaptopKey('tab')" class="keycap-btn py-2 rounded-xl text-neutral-300 flex items-center justify-center gap-1 active:scale-95" title="Tab">
+                <span>Tab</span>
+              </button>
+              <button onclick="sendLaptopKey('esc')" class="keycap-btn py-2 rounded-xl text-amber-300 flex items-center justify-center gap-1 active:scale-95" title="Escape">
+                <span>Esc</span>
+              </button>
+              <button onclick="sendLaptopKey('win')" class="keycap-btn py-2 rounded-xl text-cyan-300 flex items-center justify-center gap-1 active:scale-95" title="Windows Key">
+                <span>Win ⊞</span>
+              </button>
+              <button onclick="sendLaptopKey('alt_tab')" class="keycap-btn py-2 rounded-xl text-purple-300 flex items-center justify-center gap-1 active:scale-95" title="Alt+Tab">
+                <span>Alt+Tab</span>
+              </button>
+              <button onclick="sendLaptopKey('ctrl_a')" class="keycap-btn py-2 rounded-xl text-sky-300 font-semibold flex items-center justify-center gap-1 active:scale-95" title="Pilih Semua (Ctrl+A)">
+                <i data-lucide="check-square" class="w-3 h-3"></i>
+                <span>Ctrl+A</span>
+              </button>
+              <button onclick="sendLaptopKey('ctrl_c')" class="keycap-btn py-2 rounded-xl text-indigo-300 font-semibold flex items-center justify-center gap-1 active:scale-95" title="Salin (Ctrl+C)">
+                <i data-lucide="copy" class="w-3 h-3"></i>
+                <span>Ctrl+C</span>
+              </button>
+              <button onclick="sendLaptopKey('paste')" class="keycap-btn py-2 rounded-xl text-yellow-300 font-semibold flex items-center justify-center gap-1 active:scale-95" title="Tempel (Ctrl+V)">
+                <i data-lucide="clipboard" class="w-3 h-3"></i>
+                <span>Ctrl+V</span>
+              </button>
+            </div>
+          </div>
+        </div>
 
       <!-- 2. WORKSTATION COMMAND DECK (GRID) -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1017,13 +1272,13 @@
             <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">Chrome & Edge</span>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <button onclick="triggerLaptopAction('prev_tab')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <button onclick="triggerLaptopAction('prev_tab')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1" title="Tab Mundur (Ctrl+Shift+Tab)">
               <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
               <span class="text-[11px]">Tab Mundur</span>
               <span class="text-[9px] font-mono text-neutral-500">Ctrl+Shift+Tab</span>
             </button>
-            <button onclick="triggerLaptopAction('next_tab')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+            <button onclick="triggerLaptopAction('next_tab')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1" title="Tab Maju (Ctrl+Tab)">
               <i data-lucide="arrow-right" class="w-4 h-4 text-cyan-400"></i>
               <span class="text-[11px]">Tab Maju</span>
               <span class="text-[9px] font-mono text-neutral-500">Ctrl+Tab</span>
@@ -1036,15 +1291,53 @@
                     ontouchend="stopAltTabInteractive(event)" 
                     ontouchcancel="stopAltTabInteractive(event)"
                     oncontextmenu="event.preventDefault()"
-                    class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1 select-none active:bg-amber-500/20 active:border-amber-400">
+                    class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1 select-none active:bg-amber-500/20 active:border-amber-400"
+                    title="Pindah Jendela (Alt+Tab)">
               <i data-lucide="repeat" class="w-4 h-4 text-amber-400"></i>
               <span class="text-[11px]">Alt+Tab</span>
               <span class="text-[9px] font-mono text-neutral-500" id="altTabStatusText">Tahan / Tap</span>
             </button>
-            <button onclick="triggerLaptopAction('close_tab')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1">
+            <button onclick="triggerLaptopAction('close_tab')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1" title="Tutup Tab Browser (Ctrl+W)">
               <i data-lucide="x" class="w-4 h-4 text-rose-400"></i>
               <span class="text-[11px]">Tutup Tab</span>
               <span class="text-[9px] font-mono text-neutral-500">Ctrl+W</span>
+            </button>
+            <button onclick="triggerLaptopAction('alt_f4')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1 col-span-2 sm:col-span-1 hover:border-red-500/40" title="Tutup Jendela/Aplikasi Aktif (Alt+F4)">
+              <i data-lucide="power" class="w-4 h-4 text-rose-400"></i>
+              <span class="text-[11px] font-semibold text-rose-300">Alt+F4</span>
+              <span class="text-[9px] font-mono text-neutral-500">Tutup App</span>
+            </button>
+          </div>
+
+          <!-- Window State & YouTube Controls -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-xs pt-2 border-t border-white/[0.06]">
+            <button onclick="triggerLaptopAction('play_pause_youtube')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1 text-center hover:border-emerald-400/40 col-span-2 sm:col-span-1" title="Play / Pause Video YouTube (Tombol Space)">
+              <div class="flex items-center gap-0.5 text-emerald-400">
+                <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+              </div>
+              <span class="text-[10px] font-semibold text-white">Play/Pause YouTube</span>
+              <span class="text-[8px] font-mono text-neutral-400">Tombol Space</span>
+            </button>
+            <button onclick="triggerLaptopAction('fullscreen_f')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1 text-center hover:border-red-400/40" title="Full Screen YouTube (F)">
+              <i data-lucide="play-square" class="w-4 h-4 text-red-400"></i>
+              <span class="text-[10px] font-semibold text-white">Fullscreen YT</span>
+              <span class="text-[8px] font-mono text-neutral-400">Tombol 'F'</span>
+            </button>
+            <button onclick="triggerLaptopAction('window_maximize')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1 text-center hover:border-cyan-400/40" title="Maximize Window">
+              <i data-lucide="maximize" class="w-4 h-4 text-cyan-300"></i>
+              <span class="text-[10px] font-semibold text-white">Maximize</span>
+              <span class="text-[8px] font-mono text-neutral-400">Layar Penuh</span>
+            </button>
+            <button onclick="triggerLaptopAction('window_restore')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1 text-center hover:border-amber-400/40" title="Restore Normal Window">
+              <i data-lucide="minimize-2" class="w-4 h-4 text-amber-300"></i>
+              <span class="text-[10px] font-semibold text-white">Restore</span>
+              <span class="text-[8px] font-mono text-neutral-400">Ukuran Normal</span>
+            </button>
+            <button onclick="triggerLaptopAction('window_minimize')" class="keycap-btn p-2 rounded-xl flex flex-col items-center gap-1 text-center hover:border-indigo-400/40" title="Minimize Window ke Taskbar">
+              <i data-lucide="minus" class="w-4 h-4 text-indigo-300"></i>
+              <span class="text-[10px] font-semibold text-white">Minimize</span>
+              <span class="text-[8px] font-mono text-neutral-400">Ke Taskbar</span>
             </button>
           </div>
 
@@ -1179,21 +1472,42 @@
           </div>
 
           <!-- Ringing & Find Devices -->
-          <div class="space-y-1.5">
+          <div class="space-y-2.5">
             <span class="text-[10px] text-neutral-400 font-medium block">🚨 PENCARIAN & DERINGKAN PERANGKAT:</span>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <button onclick="triggerLaptopAction('ring_laptop')" class="keycap-btn p-2.5 rounded-xl text-center text-amber-300 font-medium flex items-center justify-center gap-1.5 hover:border-amber-500/50">
-                🔔 Dering Laptop
-              </button>
-              <button onclick="triggerLaptopAction('stop_ring_laptop')" class="keycap-btn p-2.5 rounded-xl text-center text-neutral-300 font-medium flex items-center justify-center gap-1.5 hover:border-neutral-500/50">
-                🔕 Diam Laptop
-              </button>
-              <button onclick="triggerLaptopAction('ring_phone')" class="keycap-btn p-2.5 rounded-xl text-center text-rose-300 font-medium flex items-center justify-center gap-1.5 hover:border-rose-500/50">
-                📱 Deringkan HP
-              </button>
-              <button onclick="triggerLaptopAction('stop_ring_phone')" class="keycap-btn p-2.5 rounded-xl text-center text-neutral-300 font-medium flex items-center justify-center gap-1.5 hover:border-neutral-500/50">
-                🔕 Diamkan HP
-              </button>
+            
+            <!-- Laptop Ringing (Pelan & Alarm Keras) -->
+            <div class="space-y-1">
+              <div class="text-[10px] text-neutral-400 font-mono flex items-center justify-between">
+                <span>💻 Deringkan Laptop:</span>
+                <span class="text-[9px] text-amber-400">Speaker Laptop</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <button onclick="triggerLaptopAction('ring_laptop')" class="keycap-btn p-2.5 rounded-xl text-center text-amber-300 font-medium flex items-center justify-center gap-1.5 hover:border-amber-500/50 active:scale-95" title="Dering Pelan Windows">
+                  <span class="truncate">🔔 Dering Pelan</span>
+                </button>
+                <button onclick="triggerLaptopAction('alarm_keras')" class="keycap-btn p-2.5 rounded-xl text-center font-bold flex items-center justify-center gap-1.5 border border-rose-500/60 bg-rose-500/20 hover:bg-rose-500/30 active:scale-95 shadow-sm shadow-rose-500/20" style="color: #000000 !important;" title="Sirine Darurat Keras (Sama dengan Alarm HP)">
+                  <span class="truncate" style="color: #000000 !important; font-weight: 800;">🚨 Alarm Keras</span>
+                </button>
+                <button onclick="triggerLaptopAction('stop_ring_laptop')" class="keycap-btn p-2.5 rounded-xl text-center text-neutral-300 font-medium flex items-center justify-center gap-1.5 hover:border-neutral-500/50 active:scale-95" title="Hentikan Dering Laptop">
+                  <span class="truncate">🔕 Diam Laptop</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Phone Ringing -->
+            <div class="space-y-1 pt-1.5 border-t border-white/[0.04]">
+              <div class="text-[10px] text-neutral-400 font-mono flex items-center justify-between">
+                <span>📱 Deringkan HP (Ferdinand):</span>
+                <span class="text-[9px] text-cyan-400">Speaker HP</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <button onclick="triggerLaptopAction('ring_phone')" class="keycap-btn p-2.5 rounded-xl text-center text-cyan-300 font-medium flex items-center justify-center gap-1.5 hover:border-cyan-500/50 active:scale-95">
+                  <span class="truncate">📱 Deringkan HP</span>
+                </button>
+                <button onclick="triggerLaptopAction('stop_ring_phone')" class="keycap-btn p-2.5 rounded-xl text-center text-neutral-300 font-medium flex items-center justify-center gap-1.5 hover:border-neutral-500/50 active:scale-95">
+                  <span class="truncate">🔕 Diamkan HP</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1244,155 +1558,6 @@
 
         </div>
 
-        <!-- Deck F: Touchpad Mouse & Remote Keyboard HP → Laptop -->
-        <div class="studio-card p-4 sm:p-5 rounded-2xl space-y-4 md:col-span-2 border border-pink-500/20 shadow-xl">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-xl bg-pink-500/15 border border-pink-400/30 flex items-center justify-center text-pink-300">
-                <i data-lucide="mouse-pointer" class="w-4 h-4"></i>
-              </div>
-              <div>
-                <h4 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-                  <span>Touchpad Mouse & Remote Keyboard HP → Laptop</span>
-                  <span class="text-[9px] font-mono px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30">Direct Win32</span>
-                </h4>
-                <p class="text-[10px] text-neutral-400 font-mono">Geser layar HP untuk gerakkan mouse, ketik teks untuk diketik ke laptop</p>
-              </div>
-            </div>
-            <span id="touchpadStatusText" class="text-[10px] font-mono text-emerald-400 font-semibold bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">Siap</span>
-          </div>
-
-          <!-- Touchpad Surface -->
-          <div class="space-y-2">
-            <div id="remoteTouchpad" 
-                 class="relative w-full h-44 sm:h-52 rounded-2xl bg-black/60 border-2 border-dashed border-pink-500/25 flex flex-col items-center justify-center select-none touch-none cursor-crosshair overflow-hidden transition-all duration-150 active:border-pink-400/60 active:bg-black/70">
-              
-              <!-- Subtle Radar dots -->
-              <div class="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#ec4899_1px,transparent_1px)] [background-size:16px_16px]"></div>
-              
-              <!-- Center Guide & Indicator -->
-              <div class="flex flex-col items-center justify-center text-center pointer-events-none space-y-2 z-10">
-                <div class="w-11 h-11 rounded-2xl bg-pink-500/10 border border-pink-400/30 flex items-center justify-center text-pink-300 shadow-inner">
-                  <i data-lucide="hand" class="w-5 h-5 animate-pulse"></i>
-                </div>
-                <div class="space-y-0.5">
-                  <p class="text-xs font-bold text-neutral-200">Sentuh & Geser Layar HP untuk Gerakkan Mouse Laptop</p>
-                  <p class="text-[10px] text-neutral-400">1 Jari Tap: Klik Kiri • 2 Jari Tap: Klik Kanan • Geser Bebas</p>
-                </div>
-              </div>
-
-              <!-- Visual Touch Ripple Indicator -->
-              <div id="touchpadRipple" class="absolute w-8 h-8 rounded-full bg-pink-400/40 border border-pink-300 pointer-events-none -translate-x-1/2 -translate-y-1/2 scale-0 transition-transform duration-100 ease-out z-20"></div>
-            </div>
-
-            <!-- Mouse Physical Buttons Bar -->
-            <div class="grid grid-cols-5 gap-2 text-xs">
-              <button onclick="sendLaptopMouseClick('left')" class="keycap-btn py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 active:scale-95 text-white hover:border-pink-400/40">
-                <i data-lucide="mouse" class="w-3.5 h-3.5 text-pink-300"></i>
-                <span class="truncate">Klik Kiri</span>
-              </button>
-              <button onclick="sendLaptopMouseClick('double')" class="keycap-btn py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 active:scale-95 text-cyan-300 hover:border-cyan-400/40">
-                <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
-                <span class="truncate">2x Dobel</span>
-              </button>
-              <button onclick="sendLaptopMouseClick('right')" class="keycap-btn py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 active:scale-95 text-purple-300 hover:border-purple-400/40">
-                <i data-lucide="mouse" class="w-3.5 h-3.5"></i>
-                <span class="truncate">Klik Kanan</span>
-              </button>
-              <button onclick="sendLaptopMouseScroll(150)" class="keycap-btn py-2.5 rounded-xl font-semibold flex items-center justify-center gap-1 active:scale-95 text-amber-300">
-                <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
-                <span class="truncate">Scroll ▲</span>
-              </button>
-              <button onclick="sendLaptopMouseScroll(-150)" class="keycap-btn py-2.5 rounded-xl font-semibold flex items-center justify-center gap-1 active:scale-95 text-amber-300">
-                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
-                <span class="truncate">Scroll ▼</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Remote Keyboard Section -->
-          <div class="space-y-2.5 pt-2 border-t border-white/[0.08]">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] text-pink-300 font-mono font-semibold flex items-center gap-1.5">
-                <i data-lucide="keyboard" class="w-3.5 h-3.5"></i>
-                <span>AKSES KEYBOARD LAPTOP:</span>
-              </span>
-              <span class="text-[9px] text-neutral-400 font-mono">Buka keyboard HP & ketik langsung ke laptop</span>
-            </div>
-
-            <!-- Typing Field with Live Send -->
-            <div class="flex items-center gap-2">
-              <input type="text" id="laptopKeyInput" placeholder="Ketik teks di sini untuk diketik ke laptop..." 
-                     onkeydown="handleLaptopInputKeydown(event)"
-                     class="flex-1 px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/[0.1] text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-pink-400/50" />
-              <button onclick="sendLaptopTypedText()" class="primary-btn px-4 py-2.5 rounded-xl text-white font-bold text-xs flex items-center gap-1.5 active:scale-95 shrink-0">
-                <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                <span>Ketik</span>
-              </button>
-            </div>
-
-            <!-- Virtual Keycaps Bar -->
-            <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5 text-xs font-mono">
-              <button onclick="sendLaptopKey('enter')" class="keycap-btn py-2 rounded-xl text-emerald-300 font-bold flex items-center justify-center gap-1 active:scale-95">
-                <i data-lucide="corner-down-left" class="w-3 h-3"></i>
-                <span>Enter</span>
-              </button>
-              <button onclick="sendLaptopKey('backspace')" class="keycap-btn py-2 rounded-xl text-rose-300 font-bold flex items-center justify-center gap-1 active:scale-95">
-                <i data-lucide="delete" class="w-3 h-3"></i>
-                <span>Hapus</span>
-              </button>
-              <button onclick="sendLaptopKey('space')" class="keycap-btn py-2 rounded-xl text-neutral-200 flex items-center justify-center gap-1 active:scale-95">
-                <span>Spasi</span>
-              </button>
-              <button onclick="sendLaptopKey('tab')" class="keycap-btn py-2 rounded-xl text-neutral-300 flex items-center justify-center gap-1 active:scale-95">
-                <span>Tab</span>
-              </button>
-              <button onclick="sendLaptopKey('esc')" class="keycap-btn py-2 rounded-xl text-amber-300 flex items-center justify-center gap-1 active:scale-95">
-                <span>Esc</span>
-              </button>
-              <button onclick="sendLaptopKey('win')" class="keycap-btn py-2 rounded-xl text-cyan-300 flex items-center justify-center gap-1 active:scale-95">
-                <span>Win ⊞</span>
-              </button>
-              <button onclick="sendLaptopKey('alt_tab')" class="keycap-btn py-2 rounded-xl text-purple-300 flex items-center justify-center gap-1 active:scale-95">
-                <span>Alt+Tab</span>
-              </button>
-              <button onclick="sendLaptopKey('paste')" class="keycap-btn py-2 rounded-xl text-yellow-300 font-semibold flex items-center justify-center gap-1 active:scale-95">
-                <i data-lucide="clipboard" class="w-3 h-3"></i>
-                <span>Ctrl+V</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Screenshot Preview Card (if taken) -->
-      <div class="studio-card p-4 sm:p-5 rounded-2xl space-y-3.5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-400/20 flex items-center justify-center text-cyan-300 shrink-0">
-              <i data-lucide="image" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <h4 class="text-xs sm:text-sm font-bold text-white">Tangkapan Layar Desktop (Screenshot)</h4>
-              <p class="text-[10px] text-neutral-400 font-mono">Windows 11 Live Screen Grab</p>
-            </div>
-          </div>
-          <button id="btnTakeScreenshot" onclick="triggerScreenshot()" class="primary-btn px-4 py-2 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5 active:scale-95 shadow-md shrink-0">
-            <i data-lucide="camera" class="w-4 h-4"></i>
-            <span>Ambil Screenshot Layar</span>
-          </button>
-        </div>
-        <div class="relative w-full flex items-center justify-center rounded-2xl bg-[#06070a] border border-white/[0.08] overflow-hidden min-h-[180px] shadow-inner">
-          <img id="screenshotImage" src="" alt="Screenshot Laptop" class="hidden w-full h-auto max-h-[460px] object-contain rounded-2xl cursor-pointer" onclick="openImageLightbox(this.src)" />
-          <div id="screenshotPlaceholder" class="p-8 text-center space-y-2">
-            <div class="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center mx-auto text-neutral-400">
-              <i data-lucide="monitor-down" class="w-6 h-6 text-cyan-400"></i>
-            </div>
-            <p class="text-xs font-bold text-white">Tampilan Desktop Standby</p>
-            <p class="text-[11px] text-neutral-400 max-w-xs font-sans">Tekan tombol "Ambil Screenshot Layar" di atas untuk melihat tangkapan layar laptop saat ini secara instan.</p>
-          </div>
-        </div>
       </div>
 
     </div>
@@ -1919,18 +2084,33 @@
     }
 
     // Sapa Mahiru Interaction
+    let mahiruInteractAudio = null;
     async function sapaMahiru(action = 'cheer') {
       try {
         const res = await fetch(`/api/mahiru/interact?action=${action}`);
         const data = await res.json();
         const dialogueEl = document.getElementById("mahiruDialogue");
-        dialogueEl.style.opacity = '0';
-        setTimeout(() => {
-          dialogueEl.innerText = `"${data.dialogue}"`;
-          dialogueEl.style.opacity = '1';
-        }, 150);
+        if (dialogueEl) {
+          dialogueEl.style.opacity = '0';
+          setTimeout(() => {
+            dialogueEl.innerText = `"${data.dialogue}"`;
+            dialogueEl.style.opacity = '1';
+          }, 150);
+        }
         triggerSakuraConfetti();
         playSweetChime();
+
+        // Putar Suara Asli Mahiru Setara VN / Call WhatsApp
+        if (data.audio_url) {
+          if (mahiruInteractAudio) {
+            mahiruInteractAudio.pause();
+            mahiruInteractAudio = null;
+          }
+          mahiruInteractAudio = new Audio(data.audio_url);
+          mahiruInteractAudio.play().catch(e => {
+            console.log("Audio interact play error:", e);
+          });
+        }
       } catch (e) {
         showToast("Mahiru sedang tersenyum menatapmu~ 💕");
       }
@@ -2767,6 +2947,7 @@
             'prev_track': '⏮️ Putar Lagu Sebelumnya',
             'show_desktop': '🖥️ Tampilkan Desktop',
             'close_window': '❌ Tutup Jendela',
+            'alt_f4': '❌ Tutup Aplikasi (Alt+F4)',
             'sleep': '💤 Tidurkan Laptop',
             'cmd': '⚡ Eksekusi Terminal'
           };
@@ -2797,23 +2978,23 @@
         if (fileUrl) {
           const fileName = fileUrl.split('/').pop();
           fileDownloadBox = `
-            <a href="${fileUrl}" target="_blank" download class="mt-2.5 flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-blue-950/70 via-indigo-950/60 to-slate-900/80 border border-blue-400/35 hover:border-blue-400/70 transition group shadow-lg active:scale-95">
+            <div onclick="sendDocToMyWa('${escapeHtml(fileName)}')" class="mt-2.5 flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-emerald-950/70 via-teal-950/60 to-slate-900/80 border border-emerald-400/35 hover:border-emerald-400/70 transition group shadow-lg active:scale-95 cursor-pointer" title="Kirim dokumen ke WhatsApp Ferdinand">
               <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-blue-600/30 border border-blue-400/40 flex items-center justify-center text-blue-200 font-black text-sm shadow-inner">
+                <div class="w-9 h-9 rounded-xl bg-emerald-600/30 border border-emerald-400/40 flex items-center justify-center text-emerald-200 font-black text-sm shadow-inner">
                   W
                 </div>
                 <div>
-                  <div class="text-xs font-bold text-blue-100 group-hover:text-white transition flex items-center gap-1.5">
+                  <div class="text-xs font-bold text-emerald-100 group-hover:text-white transition flex items-center gap-1.5">
                     <span>${escapeHtml(fileName)}</span>
-                    <span class="text-[9px] px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-300 border border-blue-400/30 font-mono">DOCX</span>
+                    <span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-mono">DOCX</span>
                   </div>
-                  <div class="text-[10px] text-blue-300/70 mt-0.5">Dokumen Word siap dibuka & diedit • Klik untuk unduh</div>
+                  <div class="text-[10px] text-emerald-300/80 mt-0.5">Dokumen Word siap • Ketuk untuk kirim ke WhatsApp 📲</div>
                 </div>
               </div>
-              <div class="p-2 rounded-xl bg-blue-500/20 group-hover:bg-blue-500/40 text-blue-200 transition">
-                <i data-lucide="download" class="w-4 h-4"></i>
+              <div class="p-2 rounded-xl bg-emerald-500/20 group-hover:bg-emerald-500/40 text-emerald-200 transition">
+                <i data-lucide="message-circle" class="w-4 h-4 text-emerald-400"></i>
               </div>
-            </a>
+            </div>
           `;
         }
 
@@ -3114,22 +3295,25 @@
           container.classList.remove("cctv-fullscreen-overlay");
           if (exitBtn) exitBtn.classList.add("hidden");
         }
-        btnText.innerText = "Mulai Live View";
+        btnText.innerText = "Mulai Live";
         statusText.innerText = "Standby";
-        badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-black/50 text-rose-300 font-semibold border border-rose-500/30 flex items-center gap-1";
-        dot.className = "w-1.5 h-1.5 rounded-full bg-rose-400";
+        badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-black/50 text-neutral-400 border border-white/[0.08] flex items-center gap-1.5";
+        dot.className = "w-1.5 h-1.5 rounded-full bg-neutral-500";
+        toggleLiveAudioListening(false);
         fetch("/api/camera/stop", { method: "POST" }).catch(() => {});
         showToast("Kamera CCTV Dimatikan 🛑");
       }
     }
 
-    // Cleanup camera if user leaves or unloads page
+    // Cleanup camera & audio if user leaves or unloads page
     window.addEventListener("beforeunload", () => {
+      toggleLiveAudioListening(false);
       if (cctvActive) {
         navigator.sendBeacon("/api/camera/stop");
       }
     });
     window.addEventListener("pagehide", () => {
+      toggleLiveAudioListening(false);
       if (cctvActive) {
         navigator.sendBeacon("/api/camera/stop");
       }
@@ -3159,42 +3343,514 @@
       }
     }
 
-    // --- CCTV PHOTO DOWNLOAD (DIRECT ATTACHMENT + BLOB FALLBACK) ---
-    async function downloadCctvSnapshot() {
-      const thumb = document.getElementById("cctvSnapshotThumb");
-      const blobUrl = thumb ? thumb.src : "";
-      const filename = `mahiru_cctv_${Date.now()}.jpg`;
-
-      showToast("Mengunduh foto snapshot CCTV... 📥");
-
-      // 1. Coba download via blob jika ada
-      if (blobUrl && blobUrl.startsWith("blob:")) {
+    // --- UNIVERSAL DIRECT FILE DOWNLOADER (ROBUST DESKTOP BROWSER & HP ANDROID WEBVIEW COMPATIBLE) ---
+    async function triggerUniversalDownload(url, filename, directBlob = null) {
+      showToast("Mengunduh file: " + filename + " 📥");
+      // 1. Direct blob download if already held in client memory (Instant 0ms, no network/hardware lock)
+      if (directBlob && directBlob.startsWith("blob:")) {
         try {
           const a = document.createElement("a");
           a.style.display = "none";
-          a.href = blobUrl;
+          a.href = directBlob;
           a.download = filename;
           document.body.appendChild(a);
           a.click();
-          setTimeout(() => document.body.removeChild(a), 400);
+          setTimeout(() => {
+            try { document.body.removeChild(a); } catch (e) {}
+          }, 600);
+          showToast("File berhasil diunduh: " + filename + " 📥✨");
           return;
         } catch (e) {
-          console.warn("Blob download failed, trying server attachment:", e);
+          console.warn("Direct blob download failed, falling back to server fetch:", e);
         }
       }
 
-      // 2. Direct download via server attachment endpoint (kompatibel penuh Android WebView/APK)
+      // 2. Desktop / Mobile Browser fetch download:
+      // Fetches blob without navigating page away, avoiding 503 error screens and page unloads
       try {
-        const dlUrl = `/api/camera/download?t=${Date.now()}`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const blob = await res.blob();
+        const objUrl = window.URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.style.display = "none";
-        a.href = dlUrl;
+        a.href = objUrl;
         a.download = filename;
         document.body.appendChild(a);
         a.click();
-        setTimeout(() => document.body.removeChild(a), 400);
+        setTimeout(() => {
+          try {
+            window.URL.revokeObjectURL(objUrl);
+            document.body.removeChild(a);
+          } catch (e) {}
+        }, 1500);
+        showToast("File berhasil diunduh: " + filename + " 📥✨");
+      } catch (err) {
+        console.warn("Blob fetch failed, falling back to clean anchor download:", err);
+        const a = document.createElement("a");
+        a.style.display = "none";
+        a.href = url;
+        a.setAttribute("download", filename);
+        a.target = "_blank";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          try { document.body.removeChild(a); } catch (e) {}
+        }, 800);
+        showToast("Mengunduh via browser: " + filename + " 📥");
+      }
+    }
+
+    async function downloadCctvSnapshot() {
+      const thumb = document.getElementById("cctvSnapshotThumb");
+      const ts = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+      const fn = `cctv_snapshot_${ts}.jpg`;
+      if (thumb && thumb.src && thumb.src.startsWith("blob:")) {
+        await triggerUniversalDownload("/api/camera/download", fn, thumb.src);
+      } else {
+        await triggerUniversalDownload("/api/camera/download", fn);
+      }
+    }
+
+    async function downloadScreenshot() {
+      const img = document.getElementById("screenshotImage");
+      const ts = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+      const fn = `laptop_screenshot_${ts}.png`;
+      if (img && img.src && img.src.startsWith("blob:")) {
+        await triggerUniversalDownload("/api/laptop/screenshot", fn, img.src);
+      } else {
+        await triggerUniversalDownload("/api/laptop/screenshot", fn);
+      }
+    }
+
+    async function downloadScreenRecording() {
+      const ts = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+      const fn = `screen_record_${ts}.mp4`;
+      await triggerUniversalDownload("/api/screen/record/download", fn);
+    }
+
+    async function downloadCctvRecording() {
+      const ts = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+      const fn = `cctv_record_${ts}.mp4`;
+      await triggerUniversalDownload("/api/camera/record/download", fn);
+    }
+
+    // --- CCTV HARDWARE MP4 RECORDER (VIDEO KAMERA + MIKROFON LAPTOP) ---
+    let cctvRecActive = false;
+    let cctvRecTimerInterval = null;
+    let cctvRecSeconds = 0;
+
+    async function toggleCctvRecording() {
+      const btn = document.getElementById("cctvRecordBtn");
+      const btnText = document.getElementById("cctvRecordText");
+      const btnDot = document.getElementById("cctvRecordDot");
+      const indicator = document.getElementById("cctvRecIndicator");
+      const timerEl = document.getElementById("cctvRecTimer");
+      const resultBox = document.getElementById("cctvRecordBox");
+      const metaEl = document.getElementById("cctvRecordMeta");
+
+      if (!cctvRecActive) {
+        showToast("Mempersiapkan rekaman CCTV laptop... 🔴");
+        try {
+          const res = await fetch("/api/camera/record/start", { method: "POST" });
+          const data = await res.json();
+          if (data.status) {
+            cctvRecActive = true;
+            if (btnText) btnText.innerText = "Stop REC";
+            if (btn) {
+              btn.className = "keycap-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-white bg-red-600 border border-red-400 flex items-center justify-center gap-2 active:scale-95 animate-pulse shadow-md";
+            }
+            if (btnDot) btnDot.className = "w-2.5 h-2.5 rounded-full bg-white";
+            if (indicator) indicator.classList.remove("hidden");
+            if (resultBox) resultBox.classList.add("hidden");
+
+            cctvRecSeconds = 0;
+            if (timerEl) timerEl.innerText = "00:00";
+            clearInterval(cctvRecTimerInterval);
+            cctvRecTimerInterval = setInterval(() => {
+              cctvRecSeconds++;
+              const m = String(Math.floor(cctvRecSeconds / 60)).padStart(2, "0");
+              const s = String(cctvRecSeconds % 60).padStart(2, "0");
+              if (timerEl) timerEl.innerText = `${m}:${s}`;
+            }, 1000);
+            showToast("Perekaman CCTV aktif! (Video Kamera + Mic) 📹🔴");
+          } else {
+            showToast(data.detail || "Gagal memulai rekaman CCTV", true);
+          }
+        } catch (e) {
+          showToast("Error start rekaman CCTV: " + e.message, true);
+        }
+      } else {
+        showToast("Memproses dan menyimpan rekaman CCTV... ⏳");
+        clearInterval(cctvRecTimerInterval);
+        try {
+          const res = await fetch("/api/camera/record/stop", { method: "POST" });
+          const data = await res.json();
+          cctvRecActive = false;
+          if (btnText) btnText.innerText = "Rekam CCTV";
+          if (btn) {
+            btn.className = "keycap-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-300 border border-rose-500/30 flex items-center justify-center gap-2 active:scale-95 hover:bg-rose-500/10 shadow-sm";
+          }
+          if (btnDot) btnDot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+          if (indicator) indicator.classList.add("hidden");
+
+          if (data.status) {
+            if (resultBox) {
+              resultBox.classList.remove("hidden");
+              if (metaEl) metaEl.innerText = `Durasi: ${data.duration || cctvRecSeconds}s | File: ${data.filename || 'cctv_record.mp4'}`;
+            }
+            showToast("Rekaman CCTV berhasil disimpan! 📹✨");
+          } else {
+            showToast(data.detail || "Gagal menghentikan rekaman CCTV", true);
+          }
+        } catch (e) {
+          showToast("Error stop rekaman CCTV: " + e.message, true);
+        }
+      }
+    }
+
+    // --- REALTIME LIVE AUDIO LISTENING (LAPTOP MIC → HP/BROWSER SPEAKER VIA WEBSOCKET) ---
+    let liveAudioWs = null;
+    let liveAudioCtx = null;
+    let liveAudioFilter = null;
+    let liveAudioCompressor = null;
+    let liveAudioGainNode = null;
+    let isListeningAudio = false;
+    let liveAudioNextPlayTime = 0;
+    let liveAudioActiveSources = [];
+    const LIVE_AUDIO_SR = 16000;
+
+    function initLiveAudioContext() {
+      if (!liveAudioCtx || liveAudioCtx.state === "closed") {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        liveAudioCtx = new AudioContextClass({ sampleRate: LIVE_AUDIO_SR });
+      }
+      if (liveAudioCtx.state === "suspended") {
+        liveAudioCtx.resume();
+      }
+
+      if (!liveAudioCompressor) {
+        liveAudioFilter = liveAudioCtx.createBiquadFilter();
+        liveAudioFilter.type = "highpass";
+        liveAudioFilter.frequency.setValueAtTime(80, liveAudioCtx.currentTime);
+
+        liveAudioCompressor = liveAudioCtx.createDynamicsCompressor();
+        liveAudioCompressor.threshold.setValueAtTime(-18, liveAudioCtx.currentTime);
+        liveAudioCompressor.knee.setValueAtTime(12, liveAudioCtx.currentTime);
+        liveAudioCompressor.ratio.setValueAtTime(6, liveAudioCtx.currentTime);
+        liveAudioCompressor.attack.setValueAtTime(0.003, liveAudioCtx.currentTime);
+        liveAudioCompressor.release.setValueAtTime(0.15, liveAudioCtx.currentTime);
+
+        liveAudioGainNode = liveAudioCtx.createGain();
+        liveAudioGainNode.gain.setValueAtTime(1.15, liveAudioCtx.currentTime);
+
+        liveAudioFilter.connect(liveAudioCompressor);
+        liveAudioCompressor.connect(liveAudioGainNode);
+        liveAudioGainNode.connect(liveAudioCtx.destination);
+      }
+    }
+
+    function toggleLiveAudioListening(forceState = null) {
+      const btn = document.getElementById("cctvListenBtn");
+      const text = document.getElementById("cctvListenText");
+      const targetState = forceState !== null ? forceState : !isListeningAudio;
+
+      // Tutup koneksi lama jika ada sebelum membuka/menutup state baru (mencegah double audio / gema)
+      if (liveAudioWs) {
+        liveAudioWs.onopen = null;
+        liveAudioWs.onmessage = null;
+        liveAudioWs.onclose = null;
+        liveAudioWs.onerror = null;
+        try { liveAudioWs.close(); } catch (e) {}
+        liveAudioWs = null;
+      }
+      liveAudioActiveSources.forEach(s => { try { s.stop(); } catch (e) {} });
+      liveAudioActiveSources = [];
+      liveAudioNextPlayTime = 0;
+
+      if (targetState) {
+        try {
+          initLiveAudioContext();
+          if (liveAudioCtx && liveAudioCtx.state === "suspended") {
+            liveAudioCtx.resume();
+          }
+
+          const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+          const wsUrl = `${proto}//${window.location.host}/ws/camera/live_audio`;
+          liveAudioWs = new WebSocket(wsUrl);
+          liveAudioWs.binaryType = "arraybuffer";
+
+          liveAudioWs.onopen = () => {
+            isListeningAudio = true;
+            if (btn) {
+              btn.className = "keycap-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-white bg-cyan-600 border border-cyan-400 flex items-center justify-center gap-2 active:scale-95 shadow-md";
+            }
+            if (text) text.innerText = "Mendengar 🔊";
+            showToast("Mendengarkan suara mikrofon laptop live! 🔊✨");
+          };
+
+          liveAudioWs.onmessage = (event) => {
+            if (!liveAudioCtx || liveAudioCtx.state === "closed" || !(event.data instanceof ArrayBuffer)) return;
+            if (event.data.byteLength === 0 || event.data.byteLength % 2 !== 0) return;
+            // Jika sedang bicara lewat intercom HP -> Laptop, pause playback agar tidak terjadi acoustic feedback loop
+            if (isIntercomRecording) return;
+
+            const int16 = new Int16Array(event.data);
+            if (int16.length === 0) return;
+
+            const float32 = new Float32Array(int16.length);
+            for (let i = 0; i < int16.length; i++) {
+              float32[i] = int16[i] / 32768.0;
+            }
+
+            const buffer = liveAudioCtx.createBuffer(1, float32.length, LIVE_AUDIO_SR);
+            buffer.getChannelData(0).set(float32);
+
+            const source = liveAudioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(liveAudioFilter || liveAudioCtx.destination);
+
+            const now = liveAudioCtx.currentTime;
+            const chunkDur = buffer.duration;
+
+            // Anti-Jitter & Anti-Collision Audio Scheduling:
+            // Jika buffer tertinggal (underflow) atau antrean menumpuk > 350ms (network burst lag):
+            if (liveAudioNextPlayTime < now + 0.02 || liveAudioNextPlayTime > now + 0.35) {
+              // Jika antrean menumpuk terlalu jauh di masa depan, hentikan source masa depan agar TIDAK BERTUMPUK / GEMA
+              if (liveAudioNextPlayTime > now + 0.35) {
+                liveAudioActiveSources.forEach(s => {
+                  try { s.stop(); } catch(e) {}
+                });
+                liveAudioActiveSources = [];
+              }
+              liveAudioNextPlayTime = now + 0.045;
+            }
+
+            const startAt = liveAudioNextPlayTime;
+            source.start(startAt);
+            liveAudioNextPlayTime = startAt + chunkDur;
+
+            liveAudioActiveSources.push(source);
+            source.onended = () => {
+              const idx = liveAudioActiveSources.indexOf(source);
+              if (idx !== -1) liveAudioActiveSources.splice(idx, 1);
+            };
+          };
+
+          liveAudioWs.onclose = () => {
+            isListeningAudio = false;
+            liveAudioActiveSources.forEach(s => { try { s.stop(); } catch (e) {} });
+            liveAudioActiveSources = [];
+            liveAudioNextPlayTime = 0;
+            if (btn) {
+              btn.className = "keycap-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-cyan-300 border border-cyan-500/30 flex items-center justify-center gap-2 active:scale-95 hover:bg-cyan-500/10 shadow-sm";
+            }
+            if (text) text.innerText = "Dengar Suara";
+          };
+
+          liveAudioWs.onerror = () => {
+            if (liveAudioWs) liveAudioWs.close();
+          };
+        } catch (err) {
+          showToast("Error inisialisasi audio live: " + err.message, true);
+        }
+      } else {
+        isListeningAudio = false;
+        liveAudioActiveSources.forEach(s => { try { s.stop(); } catch (e) {} });
+        liveAudioActiveSources = [];
+        liveAudioNextPlayTime = 0;
+        if (liveAudioCtx && liveAudioCtx.state !== "closed") {
+          liveAudioCtx.suspend().catch(() => {});
+        }
+        if (btn) {
+          btn.className = "keycap-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-cyan-300 border border-cyan-500/30 flex items-center justify-center gap-2 active:scale-95 hover:bg-cyan-500/10 shadow-sm";
+        }
+        if (text) text.innerText = "Dengar Suara";
+      }
+    }
+
+    // --- TWO-WAY INTERCOM / TALKBACK AUDIO (HP → LAPTOP SPEAKER) ---
+    let intercomRecorder = null;
+    let intercomStream = null;
+    let intercomChunks = [];
+    let isIntercomRecording = false;
+
+    async function startIntercomTalk(e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (isIntercomRecording) return;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        intercomStream = stream;
+        intercomChunks = [];
+        intercomRecorder = new MediaRecorder(stream);
+        intercomRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) intercomChunks.push(ev.data);
+        };
+        intercomRecorder.onstop = async () => {
+          if (intercomChunks.length === 0) return;
+          const blob = new Blob(intercomChunks, { type: "audio/webm" });
+          showToast("Mengirim suara ke speaker laptop... 📡");
+          try {
+            const res = await fetch("/api/camera/talk", {
+              method: "POST",
+              body: blob
+            });
+            const d = await res.json();
+            if (d.status) {
+              showToast(d.message || "Suara terdengar di speaker laptop! 📢✨");
+            } else {
+              showToast("Gagal memutar di laptop: " + (d.detail || "Error"), true);
+            }
+          } catch (err) {
+            showToast("Error kirim suara: " + err.message, true);
+          }
+        };
+        intercomRecorder.start();
+        isIntercomRecording = true;
+
+        // Temporarily mute live audio listening during PTT talk to eliminate acoustic feedback loop
+        if (liveAudioGainNode && liveAudioCtx) {
+          liveAudioGainNode.gain.setValueAtTime(0.0, liveAudioCtx.currentTime);
+        }
+
+        const btn = document.getElementById("cctvTalkBtn");
+        const txt = document.getElementById("cctvTalkText");
+        if (btn) {
+          btn.className = "keycap-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-white bg-amber-600 border border-amber-400 flex items-center justify-center gap-2 active:scale-95 animate-pulse select-none touch-none shadow-md";
+        }
+        if (txt) txt.innerText = "Merekam... Lepas!";
+        showToast("Merekam suara... Lepas tombol untuk kirim ke laptop 🎙️");
+      } catch (err) {
+        showToast("Akses mikrofon ditolak / tidak tersedia: " + err.message, true);
+      }
+    }
+
+    function stopIntercomTalk(e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (!isIntercomRecording) return;
+      isIntercomRecording = false;
+
+      // Restore live audio listening gain after PTT talk
+      if (liveAudioGainNode && liveAudioCtx) {
+        liveAudioGainNode.gain.setValueAtTime(0.85, liveAudioCtx.currentTime);
+      }
+
+      const btn = document.getElementById("cctvTalkBtn");
+      const txt = document.getElementById("cctvTalkText");
+      if (btn) {
+        btn.className = "keycap-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-amber-300 border border-amber-500/30 flex items-center justify-center gap-2 active:scale-95 select-none touch-none hover:bg-amber-500/10 shadow-sm";
+      }
+      if (txt) txt.innerText = "Bicara (PTT)";
+
+      if (intercomRecorder && intercomRecorder.state !== "inactive") {
+        intercomRecorder.stop();
+      }
+      if (intercomStream) {
+        intercomStream.getTracks().forEach(t => t.stop());
+        intercomStream = null;
+      }
+    }
+
+    // --- CCTV AUDIO DECIBEL & SOUND DETECTION MONITOR ---
+    let cctvAudioPollInterval = null;
+
+    function startCctvAudioMonitor() {
+      if (cctvAudioPollInterval) return;
+      cctvAudioPollInterval = setInterval(async () => {
+        try {
+          const res = await fetch("/api/camera/audio_status");
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data.status) return;
+
+          const bar = document.getElementById("cctvAudioBar");
+          const txt = document.getElementById("cctvAudioText");
+          const dot = document.getElementById("cctvAudioDot");
+          const badge = document.getElementById("cctvSoundBadge");
+
+          const db = data.db || -80;
+          // Map -80 dB..-10 dB to 0%..100%
+          const pct = Math.max(0, Math.min(100, Math.round(((db + 80) / 70) * 100)));
+
+          if (bar) {
+            bar.style.width = `${pct}%`;
+            if (data.sound_detected) {
+              bar.className = "h-full bg-rose-500 transition-all duration-100";
+            } else if (pct > 40) {
+              bar.className = "h-full bg-amber-400 transition-all duration-100";
+            } else {
+              bar.className = "h-full bg-emerald-400 transition-all duration-100";
+            }
+          }
+
+          if (txt) {
+            txt.innerText = data.sound_detected ? `SUARA (${db} dB)` : `${db} dB`;
+          }
+
+          if (dot) {
+            dot.className = data.sound_detected ? "w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" : "w-1.5 h-1.5 rounded-full bg-emerald-400";
+          }
+
+          if (badge) {
+            if (data.sound_detected) badge.classList.remove("hidden");
+            else badge.classList.add("hidden");
+          }
+        } catch (e) {}
+      }, 500);
+    }
+    // Jalankan pemantauan suara CCTV secara otomatis di background
+    setTimeout(startCctvAudioMonitor, 1500);
+
+    // --- ONE-TAP SEND MEDIA DIRECTLY TO FERDINAND'S WHATSAPP ---
+    async function sendMediaToMyWa(mediaType) {
+      let typeText = "foto";
+      if (mediaType === "video") typeText = "rekaman video layar";
+      else if (mediaType === "cctv_record") typeText = "rekaman video CCTV";
+      else if (mediaType === "screenshot") typeText = "screenshot desktop";
+      else if (mediaType === "cctv") typeText = "foto snapshot CCTV";
+      showToast(`Mengirim ${typeText} ke WhatsApp kamu... 📲`);
+      try {
+        const res = await fetch("/api/laptop/send_media_to_wa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: mediaType })
+        });
+        const data = await res.json();
+        if (data.status) {
+          showToast(data.message || `${typeText} berhasil dikirim ke WhatsApp! 📲✨`);
+        } else {
+          showToast(data.detail || `Gagal mengirim ${typeText} ke WhatsApp`, true);
+        }
       } catch (e) {
-        window.open(`/api/camera/download?t=${Date.now()}`, "_blank");
+        showToast("Error kirim ke WhatsApp: " + e.message, true);
+      }
+    }
+
+    // --- ONE-TAP SEND GENERATED DOCUMENT TO FERDINAND'S WHATSAPP ---
+    async function sendDocToMyWa(filename) {
+      showToast(`Mengirim dokumen ${filename} ke WhatsApp... 📲`);
+      try {
+        const res = await fetch("/api/laptop/send_media_to_wa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "document", filename: filename })
+        });
+        const data = await res.json();
+        if (data.status) {
+          showToast(data.message || `Dokumen berhasil dikirim ke WhatsApp! 📲✨`);
+        } else {
+          showToast(data.detail || data.message || `Gagal mengirim dokumen ke WhatsApp`, true);
+        }
+      } catch (e) {
+        showToast("Error kirim ke WhatsApp: " + e.message, true);
       }
     }
 
@@ -3203,6 +3859,9 @@
     let screenRecActive = false;
     let screenRecTimerInterval = null;
     let screenRecSeconds = 0;
+    let screenStreamGen = 0;
+    let screenHealthTimer = null;
+    let screenStallCount = 0;
 
     function updateScreenClock() {
       const clockEl = document.getElementById("screenHudClock");
@@ -3229,6 +3888,20 @@
 
       if (!screenActive) {
         screenActive = true;
+        const myGen = ++screenStreamGen;
+        screenStallCount = 0;
+        img.onerror = () => {
+          if (screenActive && myGen === screenStreamGen) {
+            setTimeout(() => {
+              if (screenActive && myGen === screenStreamGen) restartScreenStream(myGen, true);
+            }, 1000);
+          }
+        };
+        img.onload = () => {
+          if (screenActive && myGen === screenStreamGen) {
+            screenStallCount = 0;
+          }
+        };
         img.src = "/api/screen/stream?t=" + Date.now();
         img.classList.remove("hidden");
         placeholder.classList.add("hidden");
@@ -3239,8 +3912,32 @@
         badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold border border-indigo-500/40 flex items-center gap-1";
         dot.className = "w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping";
         showToast("Siaran Live Layar Laptop Dimulai 🖥️");
+        if (screenHealthTimer) clearInterval(screenHealthTimer);
+        screenHealthTimer = setInterval(() => {
+          if (!screenActive || myGen !== screenStreamGen) {
+            if (screenHealthTimer) clearInterval(screenHealthTimer);
+            screenHealthTimer = null;
+            return;
+          }
+          // MJPEG img yang macet: complete=true tapi gambar kosong (naturalWidth 0).
+          // 3x cek gagal beruntun (15 detik) = stream mati -> sambung ulang otomatis.
+          if (img.complete && img.naturalWidth === 0) {
+            screenStallCount++;
+          } else {
+            screenStallCount = 0;
+          }
+          if (screenStallCount >= 3) {
+            screenStallCount = 0;
+            restartScreenStream(myGen, true);
+          }
+        }, 5000);
       } else {
         screenActive = false;
+        screenStreamGen++;
+        if (screenHealthTimer) clearInterval(screenHealthTimer);
+        screenHealthTimer = null;
+        img.onerror = null;
+        img.onload = null;
         img.src = "";
         img.classList.add("hidden");
         placeholder.classList.remove("hidden");
@@ -3259,6 +3956,15 @@
         fetch("/api/screen/stop", { method: "POST" }).catch(() => {});
         showToast("Live Monitor Layar Laptop Dimatikan 🛑");
       }
+    }
+
+    function restartScreenStream(gen, showMsg) {
+      if (!screenActive || gen !== screenStreamGen) return;
+      const img = document.getElementById("screenLiveImg");
+      if (!img) return;
+      screenStallCount = 0;
+      img.src = "/api/screen/stream?t=" + Date.now();
+      if (showMsg) showToast("Menyambung ulang live layar... 🔄");
     }
 
     function toggleScreenFullscreen() {
@@ -3350,6 +4056,7 @@
             recBox.classList.remove("hidden");
             if (recMeta) recMeta.innerText = `Durasi: ${data.duration}s (${data.filename})`;
             showToast(`Rekaman berhasil disimpan (${data.duration}s)! Siap diunduh 🎬`);
+            if (window.lucide) lucide.createIcons();
           } else {
             showToast(data.detail || "Gagal menghentikan rekam layar", true);
           }
@@ -3364,23 +4071,6 @@
       }
     }
 
-    function downloadScreenRecording() {
-      showToast("Mengunduh rekaman layar laptop... 📥");
-      const filename = `mahiru_screen_record_${Date.now()}.mp4`;
-      const dlUrl = `/api/screen/record/download?t=${Date.now()}`;
-      try {
-        const a = document.createElement("a");
-        a.style.display = "none";
-        a.href = dlUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => document.body.removeChild(a), 400);
-      } catch (e) {
-        window.open(dlUrl, "_blank");
-      }
-    }
-
     // Cleanup screen stream if leaving
     window.addEventListener("beforeunload", () => {
       if (screenActive) navigator.sendBeacon("/api/screen/stop");
@@ -3389,22 +4079,89 @@
       if (screenActive) navigator.sendBeacon("/api/screen/stop");
     });
 
-    // --- REMOTE TOUCHPAD & REMOTE KEYBOARD (HP → LAPTOP) ---
+    // --- REMOTE TOUCHPAD (WEBSOCKET 60FPS) & REAL-TIME KEYBOARD TYPING (HP → LAPTOP) ---
     let touchState = {
       active: false,
       startX: 0,
       startY: 0,
       lastX: 0,
       lastY: 0,
-      accumDx: 0,
-      accumDy: 0,
       startTime: 0,
       moved: false,
-      fingerCount: 1,
-      sendScheduled: false
+      fingerCount: 1
     };
 
+    let mouseWs = null;
+    let mouseWsReady = false;
+
+    function connectMouseWs() {
+      if (mouseWs && (mouseWs.readyState === WebSocket.OPEN || mouseWs.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      try {
+        const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const wsUrl = `${proto}//${window.location.host}/ws/laptop/mouse`;
+        mouseWs = new WebSocket(wsUrl);
+        mouseWs.onopen = () => {
+          mouseWsReady = true;
+          console.log("⚡ Mouse WebSocket 60FPS Connected!");
+        };
+        mouseWs.onclose = () => {
+          mouseWsReady = false;
+          mouseWs = null;
+          setTimeout(connectMouseWs, 2000);
+        };
+        mouseWs.onerror = () => {
+          mouseWsReady = false;
+        };
+      } catch (e) {
+        mouseWsReady = false;
+      }
+    }
+
+    function sendMouseStream(dx, dy) {
+      if (dx === 0 && dy === 0) return;
+      if (mouseWs && mouseWs.readyState === WebSocket.OPEN) {
+        mouseWs.send(`m,${dx},${dy}`);
+      } else {
+        fetch("/api/laptop/mouse/move", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dx: dx, dy: dy })
+        }).catch(() => {});
+      }
+    }
+
+    function sendLaptopMouseClick(btn = "left") {
+      if (mouseWs && mouseWs.readyState === WebSocket.OPEN) {
+        mouseWs.send(`c,${btn}`);
+      } else {
+        fetch("/api/laptop/mouse/click", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ button: btn })
+        }).catch(() => {});
+      }
+      showToast(btn === "right" ? "🖱️ Klik Kanan Laptop" : "🖱️ Klik Kiri Laptop");
+    }
+
+    function sendMouseScroll(wheelDelta) {
+      if (wheelDelta === 0) return;
+      if (mouseWs && mouseWs.readyState === WebSocket.OPEN) {
+        mouseWs.send(`s,${wheelDelta}`);
+      } else {
+        fetch("/api/laptop/mouse/scroll", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dy: Math.round(wheelDelta / 30) || (wheelDelta > 0 ? 1 : -1) })
+        }).catch(() => {});
+      }
+    }
+
     function initRemoteTouchpad() {
+      connectMouseWs();
+      initLiveKeyboardBridge();
+
       const pad = document.getElementById("remoteTouchpad");
       const ripple = document.getElementById("touchpadRipple");
       if (!pad) return;
@@ -3424,84 +4181,133 @@
         }, 120);
       };
 
-      const flushMouseMove = () => {
-        if (Math.abs(touchState.accumDx) > 0.5 || Math.abs(touchState.accumDy) > 0.5) {
-          const dx = Math.round(touchState.accumDx);
-          const dy = Math.round(touchState.accumDy);
-          touchState.accumDx = 0;
-          touchState.accumDy = 0;
-          fetch("/api/laptop/mouse/move", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ dx: dx, dy: dy })
-          }).catch(() => {});
-        }
-        touchState.sendScheduled = false;
-      };
+      let lastMoveTime = performance.now();
+      let smoothRemainderX = 0;
+      let smoothRemainderY = 0;
 
-      const scheduleSend = () => {
-        if (!touchState.sendScheduled) {
-          touchState.sendScheduled = true;
-          requestAnimationFrame(flushMouseMove);
-        }
-      };
-
-      // Touch handlers (Mobile)
+      // Touch handlers (Mobile - Buttery Smooth 60FPS with 2-Finger Multi-Touch Scroll)
       pad.addEventListener("touchstart", (e) => {
         e.preventDefault();
         touchState.fingerCount = e.touches.length;
-        const t = e.touches[0];
         touchState.active = true;
-        touchState.startX = t.clientX;
-        touchState.startY = t.clientY;
-        touchState.lastX = t.clientX;
-        touchState.lastY = t.clientY;
-        touchState.accumDx = 0;
-        touchState.accumDy = 0;
         touchState.startTime = Date.now();
+        lastMoveTime = performance.now();
         touchState.moved = false;
-        triggerRipple(t.clientX, t.clientY);
+        smoothRemainderX = 0;
+        smoothRemainderY = 0;
+
+        if (e.touches.length >= 2) {
+          touchState.isTwoFinger = true;
+          const t1 = e.touches[0];
+          const t2 = e.touches[1];
+          touchState.lastScrollY = (t1.clientY + t2.clientY) / 2;
+          touchState.startScrollY = touchState.lastScrollY;
+          triggerRipple((t1.clientX + t2.clientX) / 2, (t1.clientY + t2.clientY) / 2);
+        } else {
+          touchState.isTwoFinger = false;
+          const t = e.touches[0];
+          touchState.startX = t.clientX;
+          touchState.startY = t.clientY;
+          touchState.lastX = t.clientX;
+          touchState.lastY = t.clientY;
+          triggerRipple(t.clientX, t.clientY);
+        }
       }, { passive: false });
 
       pad.addEventListener("touchmove", (e) => {
         e.preventDefault();
         if (!touchState.active) return;
-        const t = e.touches[0];
-        const rawDx = (t.clientX - touchState.lastX) * 1.6;
-        const rawDy = (t.clientY - touchState.lastY) * 1.6;
-        
-        if (Math.abs(t.clientX - touchState.startX) > 4 || Math.abs(t.clientY - touchState.startY) > 4) {
-          touchState.moved = true;
+
+        // MULTI-TOUCH 2-FINGER SCROLL (PERSIS TRACKPAD LAPTOP ASLI!)
+        if (e.touches.length >= 2) {
+          const t1 = e.touches[0];
+          const t2 = e.touches[1];
+          const currentY = (t1.clientY + t2.clientY) / 2;
+          const deltaY = currentY - (touchState.lastScrollY || currentY);
+          touchState.lastScrollY = currentY;
+
+          if (Math.abs(currentY - touchState.startScrollY) > 4) {
+            touchState.moved = true;
+          }
+
+          // Geser 2 jari ke ATAS -> Scroll ke BAWAH / Geser ke BAWAH -> Scroll ke ATAS
+          const wheelDelta = Math.round(deltaY * 5);
+          if (wheelDelta !== 0) {
+            sendMouseScroll(wheelDelta);
+          }
+          return;
         }
 
-        touchState.accumDx += rawDx;
-        touchState.accumDy += rawDy;
-        touchState.lastX = t.clientX;
-        touchState.lastY = t.clientY;
-        scheduleSend();
+        // SINGLE FINGER CURSOR MOVE
+        if (e.touches.length === 1 && !touchState.isTwoFinger) {
+          const t = e.touches[0];
+          const now = performance.now();
+          const dt = Math.max(1, now - lastMoveTime);
+          lastMoveTime = now;
+
+          const deltaX = t.clientX - touchState.lastX;
+          const deltaY = t.clientY - touchState.lastY;
+          touchState.lastX = t.clientX;
+          touchState.lastY = t.clientY;
+
+          // Anti-tremor filter
+          const dist = Math.hypot(deltaX, deltaY);
+          if (dist < 0.4) return;
+
+          if (Math.hypot(t.clientX - touchState.startX, t.clientY - touchState.startY) > 5) {
+            touchState.moved = true;
+          }
+
+          // Smooth natural trackpad ballistics
+          const speed = dist / dt;
+          let accel = 1.0;
+          if (speed < 0.25) {
+            accel = 0.9;
+          } else if (speed > 0.9) {
+            accel = Math.min(1.85, 1.0 + (speed - 0.9) * 0.7);
+          } else {
+            accel = 1.0 + (speed - 0.25) * 0.2;
+          }
+
+          const exactX = (deltaX * accel) + smoothRemainderX;
+          const exactY = (deltaY * accel) + smoothRemainderY;
+
+          const sendDx = Math.round(exactX);
+          const sendDy = Math.round(exactY);
+
+          smoothRemainderX = exactX - sendDx;
+          smoothRemainderY = exactY - sendDy;
+
+          if (sendDx !== 0 || sendDy !== 0) {
+            sendMouseStream(sendDx, sendDy);
+          }
+        }
       }, { passive: false });
 
       pad.addEventListener("touchend", (e) => {
         e.preventDefault();
         const duration = Date.now() - touchState.startTime;
-        flushMouseMove();
 
-        // Tap Detection
         if (!touchState.moved && duration < 250) {
-          if (touchState.fingerCount >= 2) {
-            sendLaptopMouseClick("right");
-            showToast("🖱️ Klik Kanan Laptop");
-          } else {
-            sendLaptopMouseClick("left");
-            showToast("🖱️ Klik Kiri Laptop");
-          }
+          const btn = (touchState.fingerCount >= 2 || touchState.isTwoFinger) ? "right" : "left";
+          sendLaptopMouseClick(btn);
         }
 
-        touchState.active = false;
-        touchState.fingerCount = 0;
+        if (e.touches.length === 0) {
+          touchState.active = false;
+          touchState.isTwoFinger = false;
+          touchState.fingerCount = 0;
+          smoothRemainderX = 0;
+          smoothRemainderY = 0;
+        } else if (e.touches.length === 1) {
+          touchState.isTwoFinger = false;
+          const t = e.touches[0];
+          touchState.lastX = t.clientX;
+          touchState.lastY = t.clientY;
+        }
       }, { passive: false });
 
-      // Mouse Drag handlers (Desktop simulation)
+      // Mouse drag handlers (Desktop simulation)
       let mouseDragging = false;
       pad.addEventListener("mousedown", (e) => {
         mouseDragging = true;
@@ -3511,40 +4317,29 @@
         touchState.startY = e.clientY;
         touchState.startTime = Date.now();
         touchState.moved = false;
+        smoothRemainderX = 0;
+        smoothRemainderY = 0;
         triggerRipple(e.clientX, e.clientY);
       });
       window.addEventListener("mousemove", (e) => {
         if (!mouseDragging) return;
-        const rawDx = (e.clientX - touchState.lastX) * 1.4;
-        const rawDy = (e.clientY - touchState.lastY) * 1.4;
+        const deltaX = (e.clientX - touchState.lastX);
+        const deltaY = (e.clientY - touchState.lastY);
+        touchState.lastX = e.clientX;
+        touchState.lastY = e.clientY;
         if (Math.abs(e.clientX - touchState.startX) > 4 || Math.abs(e.clientY - touchState.startY) > 4) {
           touchState.moved = true;
         }
-        touchState.accumDx += rawDx;
-        touchState.accumDy += rawDy;
-        touchState.lastX = e.clientX;
-        touchState.lastY = e.clientY;
-        scheduleSend();
+        sendMouseStream(Math.round(deltaX * 1.2), Math.round(deltaY * 1.2));
       });
       window.addEventListener("mouseup", (e) => {
         if (!mouseDragging) return;
         mouseDragging = false;
-        flushMouseMove();
         const duration = Date.now() - touchState.startTime;
         if (!touchState.moved && duration < 220) {
           sendLaptopMouseClick("left");
         }
       });
-    }
-
-    async function sendLaptopMouseClick(btn = "left") {
-      try {
-        await fetch("/api/laptop/mouse/click", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ button: btn })
-        });
-      } catch (e) {}
     }
 
     async function sendLaptopMouseScroll(delta = 120) {
@@ -3558,33 +4353,87 @@
       } catch (e) {}
     }
 
+    // --- REAL-TIME KEYBOARD TYPING PER KEAYSTROKE (SEPERTI KETIK LANGSUNG DI LAPTOP) ---
+    let liveTypingBuffer = "";
+
+    function sendInstantKeystroke(chars) {
+      if (!chars) return;
+      fetch("/api/laptop/keyboard/type", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: chars })
+      }).catch(() => {});
+    }
+
+    function sendLaptopKeySilent(keyName) {
+      fetch("/api/laptop/keyboard/key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: keyName })
+      }).catch(() => {});
+    }
+
+    function initLiveKeyboardBridge() {
+      const input = document.getElementById("laptopKeyInput");
+      if (!input || input._liveBridgeInit) return;
+      input._liveBridgeInit = true;
+
+      // Event input: REAL-TIME TYPING langsung per karakter tanpa harus tekan kirim!
+      input.addEventListener("input", (e) => {
+        const currentVal = input.value;
+
+        // 1. Karakter baru diketik di keyboard HP -> langsung dikirim ke laptop saat itu juga!
+        if (currentVal.length > liveTypingBuffer.length) {
+          const addedChars = currentVal.slice(liveTypingBuffer.length);
+          sendInstantKeystroke(addedChars);
+        } 
+        // 2. Karakter dihapus (Backspace di keyboard HP) -> langsung kirim Backspace ke laptop!
+        else if (currentVal.length < liveTypingBuffer.length) {
+          const deletedCount = liveTypingBuffer.length - currentVal.length;
+          for (let i = 0; i < deletedCount; i++) {
+            sendLaptopKeySilent("backspace");
+          }
+        }
+
+        liveTypingBuffer = currentVal;
+
+        // Bersihkan buffer secara berkala jika sudah panjang agar kotak input tetap rapi
+        if (input.value.length > 50) {
+          input.value = "";
+          liveTypingBuffer = "";
+        }
+      });
+
+      // Tombol Enter di keyboard HP -> kirim enter ke laptop
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          sendLaptopKeySilent("enter");
+          input.value = "";
+          liveTypingBuffer = "";
+        }
+      });
+    }
+
     async function sendLaptopTypedText() {
       const input = document.getElementById("laptopKeyInput");
       if (!input || !input.value) return;
       const text = input.value;
       input.value = "";
-      try {
-        showToast(`Mengetik ${text.length} karakter ke laptop... ⌨️`);
-        const res = await fetch("/api/laptop/keyboard/type", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: text })
-        });
-        const data = await res.json();
-        if (data.status) {
-          showToast("Teks berhasil diketik ke laptop! ✨");
-        } else {
-          showToast("Gagal mengetik ke laptop", true);
-        }
-      } catch (e) {
-        showToast("Error kirim ketikan: " + e.message, true);
-      }
+      liveTypingBuffer = "";
+      sendInstantKeystroke(text);
+      showToast("Teks terkirim ke laptop! ⌨️");
     }
 
     function handleLaptopInputKeydown(e) {
       if (e.key === "Enter") {
         e.preventDefault();
-        sendLaptopTypedText();
+        sendLaptopKeySilent("enter");
+        const input = document.getElementById("laptopKeyInput");
+        if (input) {
+          input.value = "";
+          liveTypingBuffer = "";
+        }
       }
     }
 
@@ -4011,7 +4860,7 @@
       // Auto-fallback jika mediaDevices belum tersedia di insecure context
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         if (location.protocol === 'http:') {
-          const httpsUrl = "https://laptop-f9mtud9o.tailc4e1ca.ts.net" + location.pathname + location.search;
+          const httpsUrl = "https://ferxan.tailc4e1ca.ts.net" + location.pathname + location.search;
           window.location.replace(httpsUrl);
           return;
         }
@@ -4127,20 +4976,20 @@
 
         const dynamicThreshold = Math.max(16, voiceCallBaselineNoise + 10);
 
-        // Deteksi User Mulai Bicara
-        if (average > dynamicThreshold && !isRecordingUtterance && !voiceCallIsMuted && !voiceCallIsProcessing) {
+        // Deteksi User Mulai Bicara (Hanya jika bot TIDAK sedang memproses jawaban dan TIDAK sedang berbicara)
+        if (average > dynamicThreshold && !isRecordingUtterance && !voiceCallIsMuted && !voiceCallIsProcessing && !voiceCallIsSpeaking) {
           isRecordingUtterance = true;
           startRecordingChunk();
 
-          // Safety watchdog: maksimal 5.5 detik bicara, paksa potong dan kirim
+          // Safety watchdog: maksimal 6.0 detik bicara, paksa potong dan kirim
           if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
           voiceCallMaxUtteranceTimer = setTimeout(() => {
             if (isRecordingUtterance) {
-              console.log("[Voice Call] Watchdog limit 5.5s reached. Auto-send.");
+              console.log("[Voice Call] Watchdog limit 6.0s reached. Auto-send.");
               isRecordingUtterance = false;
               stopAndSendRecordingChunk();
             }
-          }, 5500);
+          }, 6000);
         }
 
         // Deteksi Selesai Bicara (Hening 650ms)
@@ -4204,7 +5053,7 @@
     }
 
     async function processVoiceCallUtterance(blob) {
-      if (!voiceCallActive || !blob || blob.size < 600 || voiceCallIsProcessing) {
+      if (!voiceCallActive || !blob || blob.size < 1200 || voiceCallIsProcessing || voiceCallIsSpeaking) {
         voiceCallIsProcessing = false;
         return;
       }
@@ -4249,6 +5098,10 @@
             }
           }
         } else {
+          // Jika suara tidak terdeteksi jelas (noise/diam), update teks dialog secara anggun
+          if (mahiruTextSpan) {
+            mahiruTextSpan.textContent = data.reply || "Mahiru belum mendengar suaramu dengan jelas Ferdinand-kun... Boleh diulang? 💕";
+          }
           voiceCallIsProcessing = false;
           if (statusEl && voiceCallActive) {
             statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;
@@ -4256,6 +5109,9 @@
         }
       } catch (err) {
         console.error("Voice call process error:", err);
+        if (mahiruTextSpan) {
+          mahiruTextSpan.textContent = "Koneksi terputus sejenak Ferdinand-kun... Boleh bicara lagi ya? 💕";
+        }
         voiceCallIsProcessing = false;
         if (statusEl && voiceCallActive) {
           statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span><span>Mendengarkan kamu bicara... 🎙️</span>`;

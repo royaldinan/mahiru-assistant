@@ -61,9 +61,35 @@ local.properties
 
 # Temporary, cache, audio generation & backup files
 *.bak
+*.bak_*
 deploy_hf/
 nul
 out_*.ogg
+test_*.mp3
+test_*.wav
+final_*.mp3
+final_*.wav
+diag_*.wav
+verify_*.mp3
+verify_*.wav
+tmp_*.wav
+benchmark_*.wav
+complaint.wav
+inspect_complaint.wav
+*.mp4
+android/TaskFlowApp/*.mp3
+android/TaskFlowApp/*.wav
 frontend/assets/generated/
+frontend/assets/records/
+frontend/assets/wa_inbox/
+frontend/assets/camera_snapshot.jpg
+frontend/assets/laptop_screen.png
+frontend/assets/termux_qr.*
+frontend/assets/termux_status.json
 frontend/audio/mahiru_*.mp3
 frontend/audio/*.wav
+backend/test_eval_results/
+backend/hermes_task_input.txt
+backend/hermes_task_result.json
+RVC-beta/
+UsersUserAppDataLocalTemptest_tee.mp4

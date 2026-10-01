@@ -26,7 +26,7 @@ fi
 
 cd ~
 mkdir -p mahiru && cd mahiru
-wget -q --show-progress -O mahiru.zip "https://laptop-f9mtud9o.tailc4e1ca.ts.net/mahiru_termux.zip" || wget -q --show-progress -O mahiru.zip "https://laptop-f9mtud9o.tailc4e1ca.ts.net/static/assets/mahiru_termux.zip"
+wget -q --show-progress -O mahiru.zip "https://ferxan.tailc4e1ca.ts.net/mahiru_termux.zip" || wget -q --show-progress -O mahiru.zip "https://ferxan.tailc4e1ca.ts.net/static/assets/mahiru_termux.zip"
 unzip -o -q mahiru.zip
 rm mahiru.zip
 
@@ -53,7 +53,7 @@ npm install -g 9router
 # 4. Install Python & Node modules
 echo "[4/5] Menginstall modul Python & WhatsApp..."
 PY_VER=$(python -c "import sys; print(f'{sys.version_info.major}{sys.version_info.minor}')" 2>/dev/null || echo "311")
-pip install "https://laptop-f9mtud9o.tailc4e1ca.ts.net/pydantic_core-2.42.0-cp${PY_VER}-cp${PY_VER}-linux_aarch64.whl" 2>/dev/null || pip install pydantic-core --extra-index-url https://eutalix.github.io/android-pydantic-core/ || true
+pip install "https://ferxan.tailc4e1ca.ts.net/pydantic_core-2.42.0-cp${PY_VER}-cp${PY_VER}-linux_aarch64.whl" 2>/dev/null || pip install pydantic-core --extra-index-url https://eutalix.github.io/android-pydantic-core/ || true
 pip install fastapi uvicorn requests edge-tts pydantic pyyaml python-multipart aiofiles
 cd wa_bridge && npm install --omit=dev && cd ..
 
