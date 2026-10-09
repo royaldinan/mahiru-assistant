@@ -5602,9 +5602,8 @@ async def websocket_camera_live_audio(ws: WebSocket):
             "-rtbufsize", "100M", "-thread_queue_size", "1024",
             "-i", "audio=Microphone Array (Intel® Smart Sound Technology for Digital Microphones)",
             "-vn", "-sn", "-dn",
-            "-ac", "1",
-            "-ar", "16000",
-            "-af", "highpass=f=80, volume=1.3, acompressor=threshold=-18dB:ratio=3:attack=5:release=50:knee=8",
+            "-ar", "48000",
+            "-af", "pan=mono|c0=c0, highpass=f=80, lowpass=f=18000, volume=1.2",
             "-f", "s16le",
             "-flush_packets", "1",
             "pipe:1"
@@ -5612,9 +5611,9 @@ async def websocket_camera_live_audio(ws: WebSocket):
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         try:
             for _ in range(3):
-                await asyncio.wait_for(asyncio.to_thread(proc.stdout.read, 4096), timeout=5)
+                await asyncio.wait_for(asyncio.to_thread(proc.stdout.read, 9600), timeout=5)
             while True:
-                chunk = await asyncio.to_thread(proc.stdout.read, 4096)
+                chunk = await asyncio.to_thread(proc.stdout.read, 9600)
                 if not chunk:
                     break
                 try:
@@ -6327,7 +6326,11 @@ def on_windows_clipboard_auto_sync(text: str):
     except Exception as e:
         print("[Auto-Clipboard WA Error]:", e)
 
-clipboard_manager.register_on_change(on_windows_clipboard_auto_sync)
+# =========================================================================
+# AUTO CLIPBOARD: Dinonaktifkan pemanggilan on_change otomatis agar Ctrl+C biasa tidak mengirim ke WA.
+# Pengiriman ke WA HANYA aktif secara manual lewat Hotkey Global [Ctrl + Alt + C].
+# =========================================================================
+# clipboard_manager.register_on_change(on_windows_clipboard_auto_sync)
 
 def start_windows_hotkey_listener():
     import ctypes

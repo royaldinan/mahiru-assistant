@@ -2276,14 +2276,14 @@ class AudioMonitor:
             "ffmpeg", "-y", "-f", "dshow",
             "-rtbufsize", "100M", "-thread_queue_size", "1024",
             "-i", "audio=Microphone Array (Intel® Smart Sound Technology for Digital Microphones)",
-            "-af", "pan=mono|c0=c0",
-            "-f", "s16le", "-ar", "16000",
+            "-af", "pan=mono|c0=c0, highpass=f=80",
+            "-f", "s16le", "-ar", "48000",
             "-"
         ]
         try:
             self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             while self.running and not self.is_streaming_active and self.proc and self.proc.poll() is None:
-                raw = self.proc.stdout.read(6400) # 0.2s
+                raw = self.proc.stdout.read(9600) # 0.1s @ 48kHz mono 16-bit
                 if not raw:
                     break
                 self.update_from_external_pcm(raw)
@@ -2351,6 +2351,7 @@ class CctvAudioBroadcaster:
         # Hentikan audio_monitor agar device DirectShow tidak diperebutkan
         audio_monitor.is_streaming_active = True
         audio_monitor.stop()
+        time.sleep(0.35) # Jeda waktu agar DirectShow Windows melepaskan handle audio secara bersih
         self.running = True
         self.worker_thread = threading.Thread(target=self._worker, daemon=True)
         self.worker_thread.start()
@@ -2367,7 +2368,6 @@ class CctvAudioBroadcaster:
         audio_monitor.start()
 
     def _worker(self):
-        time.sleep(0.15)
         cmd = [
             "ffmpeg", "-y",
             "-fflags", "nobuffer", "-flags", "low_delay",
@@ -2376,8 +2376,8 @@ class CctvAudioBroadcaster:
             "-rtbufsize", "100M", "-thread_queue_size", "1024",
             "-i", "audio=Microphone Array (Intel® Smart Sound Technology for Digital Microphones)",
             "-vn", "-sn", "-dn",
-            "-ar", "16000",
-            "-af", "pan=mono|c0=c0, highpass=f=70, volume=1.4, acompressor=threshold=-14dB:ratio=2.5:attack=10:release=120:knee=4",
+            "-ar", "48000",
+            "-af", "pan=mono|c0=c0, highpass=f=80, lowpass=f=18000, volume=1.2",
             "-f", "s16le",
             "-flush_packets", "1",
             "pipe:1"
@@ -2388,10 +2388,10 @@ class CctvAudioBroadcaster:
             for _ in range(3):
                 if not self.running or not self.proc:
                     break
-                self.proc.stdout.read(3200)
+                self.proc.stdout.read(9600)
 
             while self.running and self.proc and self.proc.poll() is None:
-                chunk = self.proc.stdout.read(3200)  # 100ms chunk (1600 samples * 2 bytes)
+                chunk = self.proc.stdout.read(9600)  # 100ms chunk (4800 samples * 2 bytes) @ 48kHz mono 16-bit
                 if not chunk:
                     break
                 audio_monitor.update_from_external_pcm(chunk)

@@ -3520,7 +3520,7 @@
     let isListeningAudio = false;
     let liveAudioNextPlayTime = 0;
     let liveAudioActiveSources = [];
-    const LIVE_AUDIO_SR = 16000;
+    const LIVE_AUDIO_SR = 48000;
 
     function initLiveAudioContext() {
       if (!liveAudioCtx || liveAudioCtx.state === "closed") {
@@ -3531,23 +3531,15 @@
         liveAudioCtx.resume();
       }
 
-      if (!liveAudioCompressor) {
+      if (!liveAudioGainNode) {
         liveAudioFilter = liveAudioCtx.createBiquadFilter();
         liveAudioFilter.type = "highpass";
         liveAudioFilter.frequency.setValueAtTime(80, liveAudioCtx.currentTime);
 
-        liveAudioCompressor = liveAudioCtx.createDynamicsCompressor();
-        liveAudioCompressor.threshold.setValueAtTime(-18, liveAudioCtx.currentTime);
-        liveAudioCompressor.knee.setValueAtTime(12, liveAudioCtx.currentTime);
-        liveAudioCompressor.ratio.setValueAtTime(6, liveAudioCtx.currentTime);
-        liveAudioCompressor.attack.setValueAtTime(0.003, liveAudioCtx.currentTime);
-        liveAudioCompressor.release.setValueAtTime(0.15, liveAudioCtx.currentTime);
-
         liveAudioGainNode = liveAudioCtx.createGain();
         liveAudioGainNode.gain.setValueAtTime(1.15, liveAudioCtx.currentTime);
 
-        liveAudioFilter.connect(liveAudioCompressor);
-        liveAudioCompressor.connect(liveAudioGainNode);
+        liveAudioFilter.connect(liveAudioGainNode);
         liveAudioGainNode.connect(liveAudioCtx.destination);
       }
     }
