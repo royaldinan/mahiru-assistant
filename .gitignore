@@ -58,6 +58,8 @@ local.properties
 .idea/
 **/.idea/
 *.apk
+!apk/MahiruAssistant.apk
+!frontend/Mahiru_Assistant_v1.3.apk
 
 # Temporary, cache, audio generation & backup files
 *.bak
