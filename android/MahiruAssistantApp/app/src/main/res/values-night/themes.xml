@@ -1,0 +1,10 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.TaskFlowApp" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Keep warm cozy tone even in night mode - no pitch-black per user preference -->
+        <item name="android:statusBarColor">@color/bg_cream</item>
+        <item name="android:windowBackground">@color/bg_cream</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
+        <item name="colorPrimary">@color/mahiru_rose</item>
+        <item name="colorSecondary">@color/mahiru_amber</item>
+    </style>
+</resources>
