@@ -237,7 +237,7 @@ async function connectToWhatsApp() {
     try {
         const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
 
-        let version = [2, 3000, 1047439582];
+        let version = [2, 3000, 1050574057];
         try {
             const vInfo = await fetchLatestWaWebVersion();
             if (vInfo && vInfo.version) version = vInfo.version;
@@ -251,7 +251,7 @@ async function connectToWhatsApp() {
             },
             printQRInTerminal: false,
             logger: pino({ level: 'silent' }),
-            browser: Browsers.windows('Desktop'),
+            browser: Browsers.macOS('Safari'),
             syncFullHistory: false,
             markOnlineOnConnect: true,
             connectTimeoutMs: 60000,
@@ -302,10 +302,11 @@ async function connectToWhatsApp() {
                 isConnected = false;
                 connectedUser = null;
                 const statusCode = lastDisconnect?.error?.output?.statusCode;
-                const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+                const isLoggedOut = statusCode === DisconnectReason.loggedOut;
+                const shouldReconnect = !isLoggedOut;
                 console.log(`[WA Bridge] Koneksi terputus (status: ${statusCode}). Reconnecting: ${shouldReconnect}`);
 
-                if (statusCode === DisconnectReason.loggedOut) {
+                if (isLoggedOut) {
                     console.log('[WA Bridge] Logged out. Menghapus sesi lama...');
                     try {
                         fs.rmSync(AUTH_DIR, { recursive: true, force: true });
@@ -318,11 +319,19 @@ async function connectToWhatsApp() {
                 isConnecting = false;
                 if (shouldReconnect) {
                     // Jika 440 (connectionReplaced), tunda 15 detik agar tidak bentrok dengan instance/device lain
-                    const delay = (statusCode === 440 || statusCode === DisconnectReason.connectionReplaced) ? 15000 : 3000;
-                    if (delay > 3000) {
+                    // Jika 515 (restartRequired), reconnect cepat dalam 1 detik agar handshake pairing tidak timeout
+                    let delay = 3000;
+                    if (statusCode === 440 || statusCode === DisconnectReason.connectionReplaced) {
+                        delay = 15000;
                         console.log(`[WA Bridge] Sesi bentrok/digantikan (status 440). Menunda reconnect selama ${delay/1000}s...`);
+                    } else if (statusCode === 515 || statusCode === DisconnectReason.restartRequired) {
+                        delay = 1000;
+                        console.log(`[WA Bridge] Handshake pairing selesai (status 515). Menghubungkan sesi baru...`);
                     }
                     setTimeout(connectToWhatsApp, delay);
+                } else if (isLoggedOut) {
+                    console.log('[WA Bridge] Membuka sesi baru untuk scan/pairing...');
+                    setTimeout(connectToWhatsApp, 2500);
                 }
             } else if (connection === 'open') {
                 isConnected = true;
