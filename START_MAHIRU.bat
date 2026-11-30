@@ -34,6 +34,7 @@ for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":8001" ^| findstr "LISTENING
 for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":8002" ^| findstr "LISTENING"') do (
     taskkill /F /PID %%a >nul 2>&1
 )
+timeout /t 2 /nobreak >nul
 
 echo.
 echo ================================================================
