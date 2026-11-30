@@ -59,7 +59,7 @@ local.properties
 **/.idea/
 *.apk
 !apk/MahiruAssistant.apk
-!frontend/Mahiru_Assistant_v1.3.apk
+!apk/Mahiru_TaskFlow_Native.apk
 
 # Temporary, cache, audio generation & backup files
 *.bak
@@ -95,3 +95,34 @@ backend/hermes_task_input.txt
 backend/hermes_task_result.json
 RVC-beta/
 UsersUserAppDataLocalTemptest_tee.mp4
+
+# Tool/agent state, unrelated projects, stale notes
+.agents/
+.codex/
+skills-lock.json
+PROGRESS_STATUS.md
+android/CatholicBibleApp/
+
+# Android build junk & test media inside app folders
+android/*/.kotlin/
+android/*/build/
+android/*/local.properties
+android/*/rmvpe.pt
+android/*/test_*.mp3
+android/*/test_*.wav
+android/*/diag_*.wav
+android/*/final_*.mp3
+android/*/mahiru_jp_*.mp3
+android/*/*.tmp16.wav
+android/*/test_sendkeys.vbs
+
+# Duplicate APK copies / installers inside web assets
+frontend/*.apk
+frontend/assets/*.apk
+frontend/assets/*.whl
+frontend/assets/*.zip
+
+# Unused/generated audio in web assets
+frontend/audio/test_*.mp3
+frontend/audio/base_*.mp3
+frontend/assets/loud_alarm_siren.wav
