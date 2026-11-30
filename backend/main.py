@@ -604,6 +604,12 @@ def reminder_worker():
 worker_thread = threading.Thread(target=reminder_worker, daemon=True)
 worker_thread.start()
 
+try:
+    from catholic_verse_dispatcher import start_catholic_dispatcher
+    start_catholic_dispatcher()
+except Exception as _ce:
+    print(f"[Catholic Verse Dispatcher Startup Warning]: {_ce}")
+
 def is_service_listening(port: int) -> bool:
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -767,7 +773,7 @@ def update_task(task_id: int, task_data: TaskUpdate):
         conn.close()
         raise HTTPException(status_code=404, detail="Tugas tidak ditemukan")
 
-    data = task_data.model_dump(exclude_unset=True)
+    data = task_data.model_dump(exclude_unset=True) if hasattr(task_data, "model_dump") else task_data.dict(exclude_unset=True)
     if "status" in data and data["status"] == "completed":
         data["completed_at"] = datetime.now().isoformat()
     elif "status" in data and data["status"] == "pending":
@@ -851,7 +857,7 @@ def get_settings():
 def save_settings(settings_data: SettingsUpdate):
     conn = get_db()
     cursor = conn.cursor()
-    data = settings_data.model_dump(exclude_unset=True)
+    data = settings_data.model_dump(exclude_unset=True) if hasattr(settings_data, "model_dump") else settings_data.dict(exclude_unset=True)
     for k, v in data.items():
         cursor.execute("""
         INSERT INTO settings (key, value) VALUES (?, ?)
@@ -1101,12 +1107,158 @@ def interact_with_mahiru(action: str = "cheer"):
 
 @app.get("/download/apk")
 @app.get("/api/download/apk")
+@app.get("/download/mahiru")
+@app.get("/MahiruAssistant.apk")
 @app.get("/Mahiru_Assistant_v1.3.apk")
 def download_apk():
-    apk_path = os.path.join(FRONTEND_DIR, "Mahiru_Assistant_v1.3.apk")
+    apk_path = os.path.join(APP_DIR, "apk", "MahiruAssistant.apk")
+    if not os.path.exists(apk_path):
+        apk_path = os.path.join(FRONTEND_DIR, "MahiruAssistant.apk")
+    if not os.path.exists(apk_path):
+        apk_path = os.path.join(FRONTEND_DIR, "Mahiru_Assistant_v1.3.apk")
     if os.path.exists(apk_path):
-        return FileResponse(apk_path, media_type="application/vnd.android.package-archive", filename="Mahiru_Assistant_v1.3.apk")
+        return FileResponse(apk_path, media_type="application/vnd.android.package-archive", filename="MahiruAssistant.apk")
     raise HTTPException(status_code=404, detail="File APK belum tersedia.")
+
+@app.get("/download/taskflow")
+@app.get("/api/download/taskflow")
+@app.get("/Mahiru_TaskFlow_Native.apk")
+def download_taskflow_apk():
+    apk_path = os.path.join(APP_DIR, "apk", "Mahiru_TaskFlow_Native.apk")
+    if not os.path.exists(apk_path):
+        apk_path = os.path.join(FRONTEND_DIR, "Mahiru_TaskFlow_Native.apk")
+    if os.path.exists(apk_path):
+        return FileResponse(apk_path, media_type="application/vnd.android.package-archive", filename="Mahiru_TaskFlow_Native.apk")
+    raise HTTPException(status_code=404, detail="File APK Mahiru TaskFlow belum tersedia.")
+
+@app.get("/download/finsmart")
+@app.get("/api/download/finsmart")
+def download_finsmart_apk():
+    apk_path = "C:/Users/User/Documents/Projects/Finsmart/Finsmart-Native-v1.0.0.apk"
+    if os.path.exists(apk_path):
+        return FileResponse(apk_path, media_type="application/vnd.android.package-archive", filename="Finsmart-Native-v1.0.0.apk")
+    raise HTTPException(status_code=404, detail="File APK FinSmart belum tersedia.")
+
+@app.get("/download/alkitab")
+@app.get("/api/download/alkitab")
+@app.get("/CatholicBible.apk")
+def download_catholic_bible_apk():
+    apk_path = os.path.join(APP_DIR, "apk", "CatholicBible.apk")
+    if not os.path.exists(apk_path):
+        apk_path = os.path.join(FRONTEND_DIR, "CatholicBible.apk")
+    if os.path.exists(apk_path):
+        return FileResponse(apk_path, media_type="application/vnd.android.package-archive", filename="CatholicBible.apk")
+    raise HTTPException(status_code=404, detail="File APK Alkitab Katolik belum tersedia.")
+
+def clean_catholic_ai_slop(text: str) -> str:
+    if not text:
+        return ""
+    cleaned = re.sub(r"\*\*|\*", "", text)
+    cleaned = cleaned.replace("—", ", ").replace("–", "-")
+    cleaned = re.sub(r"(?m)^#{1,6}\s*", "", cleaned)
+    cleaned = re.sub(r"(?<=\s)/|/(?=\s)", " atau ", cleaned)
+    return cleaned.strip()
+
+@app.post("/api/catholic-ai")
+async def handle_catholic_ai_query(request: Request):
+    """Jalur proxy AI Teologi Katolik untuk aplikasi Alkitab Android melalui 9Router lokal laptop."""
+    try:
+        body = await request.json()
+        messages = body.get("messages", [])
+        if not messages:
+            prompt = body.get("prompt", "")
+            if prompt:
+                messages = [{"role": "user", "content": prompt}]
+            else:
+                return {"status": False, "message": "Pesan kosong."}
+
+        has_system = any(m.get("role") == "system" for m in messages)
+        if not has_system:
+            messages.insert(0, {
+                "role": "system",
+                "content": (
+                    "Kamu adalah seorang Romo atau Frater Pembimbing Rohani Katolik yang bijaksana, hangat, kebapaan, bersahabat, "
+                    "dan setia seutuhnya kepada Magisterium Gereja Katolik Roma, Tradisi Suci, Kitab Suci Katolik 73 Kitab "
+                    "(termasuk 7 Deuterokanonika), serta Katekismus Gereja Katolik (KGK).\n\n"
+                    "Prinsip Menjawab:\n"
+                    "1. Jawaban Default: Jelas, padat, lugas, mudah dipahami umat, tidak bertele-tele. Langsung ke inti ajaran Katolik dengan nada pastoral yang ramah.\n"
+                    "2. Adaptif terhadap Permintaan Umat:\n"
+                    "   - Jika umat meminta penjelasan lebih rinci, mendalam, atau teologis: Berikan ulasan kaya dengan kutipan Kitab Suci dan nomor KGK yang presisi.\n"
+                    "   - Jika umat meminta 'singkatin', 'ringkas', atau 'poin intinya saja': Rangkum penjelasan sebelumnya secara singkat, padat, dan to the point tanpa basa-basi panjang.\n"
+                    "3. Ingat selalu konteks dan percakapan sebelumnya di sesi ini.\n"
+                    "4. JANGAN gunakan formatting markdown AI berantakan seperti tanda bintang ganda (**) atau tanda pagar (###).\n"
+                    "5. Jangan pernah memotong kalimat di tengah jalan. Selesaikan seluruh jawaban hingga tuntas."
+                )
+            })
+
+        answer = call_ferdi_chat(
+            messages=messages,
+            max_tokens=4096,
+            temperature=0.4,
+            timeout=45
+        )
+        if answer:
+            clean_ans = clean_catholic_ai_slop(answer)
+            return {"status": True, "answer": clean_ans, "choices": [{"message": {"content": clean_ans}}]}
+        return {"status": False, "message": "Tidak dapat memperoleh respon dari AI."}
+    except Exception as e:
+        return {"status": False, "error": str(e)}
+
+@app.post("/v1/chat/completions")
+async def handle_v1_chat_completions(request: Request):
+    """Standard OpenAI-compatible endpoint for Catholic AI that routes to 9Router ferdi."""
+    try:
+        body = await request.json()
+        messages = body.get("messages", [])
+        if not messages:
+            return JSONResponse(status_code=400, content={"error": {"message": "Messages array cannot be empty."}})
+
+        has_system = any(m.get("role") == "system" for m in messages)
+        if not has_system:
+            messages.insert(0, {
+                "role": "system",
+                "content": (
+                    "Kamu adalah seorang Romo atau Frater Pembimbing Rohani Katolik yang bijaksana, hangat, kebapaan, bersahabat, "
+                    "dan setia seutuhnya kepada Magisterium Gereja Katolik Roma, Tradisi Suci, Kitab Suci Katolik 73 Kitab "
+                    "(termasuk 7 Deuterokanonika), serta Katekismus Gereja Katolik (KGK).\n\n"
+                    "Prinsip Menjawab:\n"
+                    "1. Jawaban Default: Jelas, padat, lugas, mudah dipahami umat, tidak bertele-tele. Langsung ke inti ajaran Katolik dengan nada pastoral yang ramah.\n"
+                    "2. Adaptif terhadap Permintaan Umat:\n"
+                    "   - Jika umat meminta penjelasan lebih rinci, mendalam, atau teologis: Berikan ulasan kaya dengan kutipan Kitab Suci dan nomor KGK yang presisi.\n"
+                    "   - Jika umat meminta 'singkatin', 'ringkas', atau 'poin intinya saja': Rangkum penjelasan sebelumnya secara singkat, padat, dan to the point tanpa basa-basi panjang.\n"
+                    "3. Ingat selalu konteks dan percakapan sebelumnya di sesi ini.\n"
+                    "4. JANGAN gunakan formatting markdown AI berantakan seperti tanda bintang ganda (**) atau tanda pagar (###).\n"
+                    "5. Jangan pernah memotong kalimat di tengah jalan. Selesaikan seluruh jawaban hingga tuntas."
+                )
+            })
+
+        answer = call_ferdi_chat(
+            messages=messages,
+            max_tokens=4096,
+            temperature=0.4,
+            timeout=45
+        )
+        if not answer:
+            return JSONResponse(status_code=502, content={"error": {"message": "AI backend did not respond."}})
+
+        clean_ans = clean_catholic_ai_slop(answer)
+        now_ts = int(time.time())
+        return {
+            "id": f"chatcmpl-catholic-{now_ts}",
+            "object": "chat.completion",
+            "created": now_ts,
+            "model": body.get("model", "ferdi"),
+            "choices": [{
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": clean_ans
+                },
+                "finish_reason": "stop"
+            }]
+        }
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": {"message": str(e)}})
 
 # =========================================================================
 # CONTACTS DATABASE ENDPOINTS (BUKU TELEPON MAHIRU)
