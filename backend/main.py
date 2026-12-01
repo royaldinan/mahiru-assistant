@@ -36,6 +36,11 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
+try:
+    from task_intent import classify_task_intent
+except ImportError:
+    from backend.task_intent import classify_task_intent
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(BASE_DIR)
 DB_PATH = os.path.join(APP_DIR, "todo_app.db")
@@ -3561,7 +3566,10 @@ def fast_intent_detection(text: str) -> Optional[dict]:
         }
 
     # 12. Daftar Tugas / Jadwal / Sisa Waktu Deadline
-    if re.search(r"\b(daftar\s+tugas|jadwal\s+tugas|cek\s+tugas|sisa\s+tugas|lihat\s+tugas|to\s*do\s*list|kirim\s+jadwal|deadline\s+berapa\s+lama|berapa\s+lama\s+lagi)\b", t):
+    # Klasifikasi dulu: pertanyaan seperti "aku ada tugas apa aja?" WAJIB
+    # masuk list, bukan jatuh ke pola tambah tugas di bawah.
+    task_intent = classify_task_intent(text)
+    if task_intent == "list":
         return {
             "action": "list_tasks",
             "action_param": "",
@@ -3630,7 +3638,8 @@ def fast_intent_detection(text: str) -> Optional[dict]:
         }
 
     # 13d. Tambah / Catat Tugas Baru (Smart Fast-Path)
-    if re.search(r"\b(tambah(?:kan|in)?\s+(?:tugas|deadline|jadwal)(?:\s+baru)?|ada\s+(?:tugas|deadline|jadwal)(?:\s+baru)?|catat(?:kan|in)?\s+(?:tugas|deadline|jadwal)(?:\s+baru)?|ing(?:at|et)(?:in|kan)?\s+(?:tugas|deadline|jadwal)(?:\s+baru)?|bikin(?:kan|in)?\s+(?:tugas|deadline|jadwal)(?:\s+baru)?|buat(?:kan|in)?\s+(?:tugas|deadline|jadwal)(?:\s+baru)?)\b", t):
+    # Hanya jalan kalau classifier bilang "add" (verb eksplisit + isi tugas).
+    if task_intent == "add":
         smart = parse_smart_task(text)
         due_dt = smart["due_dt"]
         diff = due_dt - datetime.now()

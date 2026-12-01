@@ -17,6 +17,7 @@ Asisten pribadi berbasis AI dengan suara anime (voice cloning RVC + OmniVoice), 
   - `MahiruAssistant.apk` — WebView ke dashboard, izin mic aktif.
   - `Mahiru_TaskFlow_Native.apk` — app native offline-first, sinkron tugas dua arah + alarm exact.
 - **Akses aman** lewat Tailscale (tanpa port forwarding).
+- **Daftar perintah lengkap** (tugas, laptop, WhatsApp, dashboard): `docs/COMMANDS.md`.
 
 ---
 
@@ -151,12 +152,9 @@ Setelah install, buka menu **Ganti IP Server** dan isi alamat server milikmu, mi
 
 ## Dokumentasi
 
-- `docs/RINGKASAN_MAHIRU.md` — ringkasan produk & pipeline
-- `docs/ARSITEKTUR.md` — komponen, port, alur data
-- `docs/TASKFLOW_APP.md` — cara kerja app Android Task Flow
-- `docs/VOICE_STACK.md` — RVC / OmniVoice / GPT-SoVITS
-- `docs/SETUP_RUN.md` — setup detail & troubleshooting
-- `docs/FILE_MAP.md` — peta file source & model
+- `docs/COMMANDS.md` — semua fitur & contoh perintah (tugas, laptop, WhatsApp, dashboard)
+- `docs/VOICE_STACK.md` — RVC / OmniVoice / GPT-SoVITS, path model, setup suara
+- `README.md` — setup umum, port, troubleshooting
 
 ---
 
