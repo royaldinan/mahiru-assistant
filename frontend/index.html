@@ -22,26 +22,26 @@
       theme: {
         extend: {
           colors: {
-            canvas: '#0e0b11',
-            shell: '#141018',
+            canvas: '#14110F',
+            shell: '#1C1815',
             surface: {
-              50: '#1b1522',
-              100: '#221b2a',
-              200: '#2a2134',
-              300: '#352942'
+              50: '#251F1B',
+              100: '#2E2722',
+              200: '#382F28',
+              300: '#453A31'
             },
             mahiru: {
-              sakura: '#fb7185',
-              rose: '#f43f5e',
-              warm: '#f472b6',
-              blush: '#fbcfe8',
-              glow: 'rgba(251, 113, 133, 0.2)'
+              copper: '#d6833e',
+              amber: '#e5a45c',
+              oat: '#f4e9d7',
+              sage: '#7e9a74',
+              clay: '#b65a21'
             },
             telemetry: {
-              cyan: '#38bdf8',
-              emerald: '#34d399',
-              amber: '#fbbf24',
-              flame: '#f87171'
+              sky: '#c98a4b',
+              emerald: '#7e9a74',
+              amber: '#e5a45c',
+              flame: '#c95c48'
             }
           }
         }
@@ -56,539 +56,534 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <style>
-    *, *:before, *:after {
-      box-sizing: border-box;
-    }
+  <style id="mahiru-v3-design">
+    *, *:before, *:after { box-sizing: border-box; }
     html, body {
       overflow-x: hidden !important;
       max-width: 100vw !important;
       width: 100% !important;
     }
+
+    /* =========================================================================
+       MAHIRU DESIGN SYSTEM v3.1
+       Hierarchy: First (60% paper/slate) -> Secondary (30% sage) -> Accent (10% copper)
+       Matte tactile surfaces, subtle human asymmetry, zero pink/cyan neon slop.
+       ========================================================================= */
+    :root, body.theme-dusk {
+      --bg: #14110F;
+      --surface-1: #1C1815;
+      --surface-2: #251F1B;
+      --surface-3: #2E2722;
+      --border: #3A312A;
+      --text: #F2EAE0;
+      --muted: #A89989;
+      --secondary: #84A67A;
+      --secondary-bg: rgba(132, 166, 122, 0.14);
+      --accent: #D6833E;
+      --accent-hi: #E39552;
+      --accent-soft: #E8BA8C;
+      --accent-deep: #B56425;
+      --accent-tint: rgba(214, 131, 62, 0.15);
+      --accent-ink: #1B120B;
+      --ok: #84A67A;
+      --ok-bg: rgba(132, 166, 122, 0.16);
+      --warn: #E2A24B;
+      --warn-bg: rgba(226, 162, 75, 0.15);
+      --danger: #D8725E;
+      --danger-bg: rgba(216, 114, 94, 0.16);
+      --grad-accent: linear-gradient(135deg, #DF8F48 0%, #C26B2A 100%);
+      --grad-surface: linear-gradient(165deg, #1E1916 0%, #191512 100%);
+      --ring: rgba(214, 131, 62, 0.35);
+      --paper-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+    }
+
+    body.theme-cream {
+      --bg: #F4E9D7;
+      --surface-1: #FAF3E8;
+      --surface-2: #EFE2CE;
+      --surface-3: #E6D5BC;
+      --border: #D4BE9E;
+      --text: #231B15;
+      --muted: #635344;
+      --secondary: #3E6044;
+      --secondary-bg: #DCE7D6;
+      --accent: #B65A21;
+      --accent-hi: #C86C31;
+      --accent-soft: #8A3E12;
+      --accent-deep: #8C3F12;
+      --accent-tint: rgba(182, 90, 33, 0.12);
+      --accent-ink: #FFF8F0;
+      --ok: #365B3C;
+      --ok-bg: #DCE8D5;
+      --warn: #8B530E;
+      --warn-bg: #F4E2BE;
+      --danger: #A33A27;
+      --danger-bg: #F3DBD5;
+      --grad-accent: linear-gradient(135deg, #C76A2B 0%, #A94F1B 100%);
+      --grad-surface: linear-gradient(165deg, #FCF6EC 0%, #F5EBDC 100%);
+      --ring: rgba(182, 90, 33, 0.28);
+      --paper-shadow: 0 2px 0 rgba(90, 62, 34, 0.08);
+    }
+
+    /* Typography Hierarchy */
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #0e0b11;
-      color: #fcf8f7;
+      font-size: 14.5px;
+      line-height: 1.55;
+      letter-spacing: -0.005em;
+      background: var(--bg) !important;
+      background-image: none !important;
+      color: var(--text) !important;
       -webkit-tap-highlight-color: transparent;
-      letter-spacing: -0.01em;
+      -webkit-font-smoothing: antialiased;
     }
-    .jp-font {
-      font-family: 'Zen Maru Gothic', sans-serif;
-      letter-spacing: 0.02em;
+    h1, h2, h3, h4, .jp-font {
+      font-family: 'Zen Maru Gothic', 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.3;
     }
-    .hud-mono {
+    .hud-mono, .font-mono, #cmdLogBox {
       font-family: 'JetBrains Mono', ui-monospace, monospace;
-      letter-spacing: 0.03em;
-    }
-    
-    /* Warm Velvet Studio Surfaces (Color Hunt Dark Romance Inspired) */
-    .studio-panel {
-      background: #15101a;
-      border: 1px solid rgba(244, 114, 182, 0.12);
-      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 230, 240, 0.07);
-    }
-    .studio-card {
-      background: #1c1523;
-      border: 1px solid rgba(244, 114, 182, 0.1);
-      box-shadow: 0 6px 20px -4px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 230, 240, 0.06);
-    }
-    .studio-card:hover {
-      border-color: rgba(244, 114, 182, 0.22);
-    }
-    
-    /* Tactile Keycap Buttons with Warm Specular Highlight */
-    .keycap-btn {
-      background: linear-gradient(180deg, #221a2a 0%, #18131e 100%);
-      border: 1px solid rgba(244, 114, 182, 0.14);
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 235, 245, 0.08);
-      transition: all 0.15s ease;
-    }
-    .keycap-btn:hover {
-      background: linear-gradient(180deg, #2a2034 0%, #1e1726 100%);
-      border-color: rgba(244, 114, 182, 0.28);
-      color: #ffffff;
-    }
-    .keycap-btn:active {
-      transform: translateY(1px);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(0, 0, 0, 0.5);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
     }
 
-    /* Universal Mobile & Desktop Fullscreen for CCTV Monitor */
-    .cctv-fullscreen-overlay {
-      position: fixed !important;
-      inset: 0 !important;
-      z-index: 99999 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      max-width: 100vw !important;
-      max-height: 100vh !important;
-      background: #000000 !important;
-      border-radius: 0 !important;
-      border: none !important;
-      padding: 0 !important;
-      margin: 0 !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
+    /* Header & Mobile Bottom Nav (Matte, Non-Glossy) */
+    body header {
+      background: var(--surface-1) !important;
+      border-bottom: 1px solid var(--border) !important;
+      box-shadow: var(--paper-shadow) !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
     }
-    .cctv-fullscreen-overlay img {
-      width: 100% !important;
-      height: 100% !important;
-      object-fit: contain !important;
+    body #mobileBottomNav {
+      background: var(--surface-1) !important;
+      border-top: 1px solid var(--border) !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
     }
 
-    /* Primary Accent Button (Mahiru Signature) */
-    .primary-btn {
-      background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-      transition: all 0.15s ease;
+    /* Asymmetric Organic Panels & Cards (Human Craft, No Specular Glass) */
+    body .studio-panel {
+      background: var(--grad-surface) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 18px 24px 16px 22px !important;
+      box-shadow: var(--paper-shadow) !important;
+      backdrop-filter: none !important;
     }
-    .primary-btn:hover {
-      background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%);
-      box-shadow: 0 6px 18px rgba(225, 29, 72, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    body .studio-panel:nth-of-type(2n) {
+      border-radius: 22px 16px 24px 18px !important;
     }
-
-    /* Visual Novel Japanese Dialogue Box */
-    .vn-dialogue-box {
-      background: linear-gradient(135deg, rgba(30, 20, 28, 0.95), rgba(18, 15, 22, 0.98));
-      border: 1px solid rgba(251, 113, 133, 0.22);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px -8px rgba(0, 0, 0, 0.6);
+    body .studio-card {
+      background: var(--surface-1) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 16px 12px 18px 14px !important;
+      box-shadow: var(--paper-shadow) !important;
+      backdrop-filter: none !important;
+      transition: border-color 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
     }
-
-    /* CCTV Surveillance Monitor Scanlines */
-    .cctv-scanline {
-      background: linear-gradient(
-        to bottom,
-        rgba(255, 255, 255, 0),
-        rgba(255, 255, 255, 0) 50%,
-        rgba(0, 0, 0, 0.35) 50%,
-        rgba(0, 0, 0, 0.35)
-      );
-      background-size: 100% 4px;
-      pointer-events: none;
+    body .studio-card:nth-child(even) {
+      border-radius: 12px 18px 14px 16px !important;
     }
-
-    /* Soundwave Visualizer Bars */
-    @keyframes soundwave {
-      0%, 100% { height: 3px; }
-      50% { height: 14px; }
+    body .studio-card:hover {
+      border-color: var(--accent) !important;
+      transform: translateY(-1px);
     }
-    .soundwave-bar {
-      width: 2.5px;
-      background: #fb7185;
-      border-radius: 999px;
-      animation: soundwave 1s ease-in-out infinite;
+    body .companion-card {
+      border-left: 3px solid var(--accent) !important;
     }
-    .soundwave-bar:nth-child(2) { animation-delay: 0.2s; }
-    .soundwave-bar:nth-child(3) { animation-delay: 0.4s; }
-    .soundwave-bar:nth-child(4) { animation-delay: 0.15s; }
-
-    /* Custom Scrollbar */
-    .custom-scroll::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+    body .task-card-done {
+      background: var(--surface-2) !important;
+      border-left: 3px solid var(--secondary) !important;
     }
-    .custom-scroll::-webkit-scrollbar-track {
-      background: rgba(0, 0, 0, 0.2);
-    }
-    .custom-scroll::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.1);
-      border-radius: 999px;
-    }
-    .custom-scroll::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.2);
+    body .task-card-done h4.font-bold {
+      color: var(--muted) !important;
+      text-decoration: line-through;
+      text-decoration-thickness: 1.5px;
     }
 
-    /* Shutter Flash */
-    @keyframes flashShutter {
-      0% { opacity: 0.9; }
-      100% { opacity: 0; }
+    /* Tactile Matte Buttons */
+    body .keycap-btn {
+      background: var(--surface-2) !important;
+      background-image: none !important;
+      border: 1px solid var(--border) !important;
+      border-bottom-width: 2px !important;
+      border-radius: 10px 8px 11px 9px !important;
+      color: var(--text) !important;
+      box-shadow: none !important;
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
     }
-  
-    /* ========================================================================= */
-    /* MAHIRU WARM ROMANCE & LAYERED GRADIENT PALETTE                            */
-    /* Rich Warmth, High-Contrast Typography & Tactile Visual Novel Depth        */
-    /* ========================================================================= */
-    body.theme-cream {
-      background-color: #fff1eb !important;
-      background-image: 
-        radial-gradient(circle at 10% 15%, rgba(254, 205, 211, 0.45) 0%, transparent 40%),
-        radial-gradient(circle at 90% 85%, rgba(254, 240, 138, 0.3) 0%, transparent 45%),
-        radial-gradient(circle at 50% 50%, rgba(255, 228, 230, 0.25) 0%, transparent 60%),
-        linear-gradient(135deg, #fff1eb 0%, #fde2e4 45%, #fff5f0 100%) !important;
-      background-attachment: fixed !important;
-      color: #2b1320 !important;
+    body .keycap-btn:hover {
+      background: var(--surface-3) !important;
+      border-color: var(--accent) !important;
+      color: var(--text) !important;
     }
-
-    /* 1. Header with Translucent Warm Frost */
-    body.theme-cream header {
-      background: rgba(255, 255, 255, 0.9) !important;
-      backdrop-filter: blur(16px) !important;
-      -webkit-backdrop-filter: blur(16px) !important;
-      border-bottom: 1px solid rgba(244, 114, 182, 0.25) !important;
-      box-shadow: 0 4px 20px -4px rgba(225, 29, 72, 0.08) !important;
-    }
-    body.theme-cream nav {
-      background: linear-gradient(180deg, #fff0f3 0%, #ffe8ed 100%) !important;
-      border: 1px solid rgba(244, 114, 182, 0.3) !important;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-    }
-
-    /* 2. Layered Studio Panels (Frosted Rose White) */
-    body.theme-cream .studio-panel {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 248, 250, 0.93) 100%) !important;
-      border: 1px solid rgba(244, 114, 182, 0.25) !important;
-      box-shadow: 0 16px 36px -8px rgba(225, 29, 72, 0.09), 0 4px 12px rgba(0, 0, 0, 0.02), inset 0 1px 0 #ffffff !important;
-    }
-
-    /* 3. Layered Interactive Cards (Warm Gradient & Delicate Border) */
-    body.theme-cream .studio-card {
-      background: linear-gradient(180deg, #ffffff 0%, #fff7f9 100%) !important;
-      border: 1px solid rgba(244, 114, 182, 0.2) !important;
-      box-shadow: 0 4px 14px -2px rgba(244, 114, 182, 0.07), inset 0 1px 0 #ffffff !important;
-    }
-    body.theme-cream .studio-card:hover {
-      border-color: rgba(244, 114, 182, 0.45) !important;
-      box-shadow: 0 8px 24px -4px rgba(244, 114, 182, 0.15), inset 0 1px 0 #ffffff !important;
-      background: linear-gradient(180deg, #ffffff 0%, #fff4f7 100%) !important;
-    }
-
-    /* 4. Tactile Warm Keycap Buttons */
-    body.theme-cream .keycap-btn {
-      background: linear-gradient(180deg, #ffffff 0%, #fff1f4 100%) !important;
-      border: 1px solid rgba(244, 114, 182, 0.28) !important;
-      color: #3b1828 !important;
-      box-shadow: 0 2px 5px rgba(244, 114, 182, 0.12), inset 0 1px 0 #ffffff !important;
-    }
-    body.theme-cream .keycap-btn:hover {
-      background: linear-gradient(180deg, #fff5f7 0%, #fed7e2 100%) !important;
-      border-color: rgba(244, 114, 182, 0.5) !important;
-      color: #200d18 !important;
-      box-shadow: 0 3px 8px rgba(244, 114, 182, 0.2), inset 0 1px 0 #ffffff !important;
-    }
-    body.theme-cream .keycap-btn:active {
-      background: #fed7e2 !important;
+    body .keycap-btn:active {
       transform: translateY(1px) !important;
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+      border-bottom-width: 1px !important;
+    }
+    body .keycap-btn svg {
+      stroke: currentColor;
     }
 
-    /* 5. Sharp High-Contrast Typography */
-    body.theme-cream .text-white {
-      color: #2b1320 !important;
+
+
+    /* Semantic Navigation Tabs & Segmented Pills */
+    body .nav-pill-group, body .segmented-pill {
+      background: var(--surface-2) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px 14px 12px 13px !important;
+      box-shadow: none !important;
     }
-    body.theme-cream .text-neutral-100 {
-      color: #2b1320 !important;
+    body .nav-view-tab, body .seg-btn {
+      color: var(--muted) !important;
+      background: transparent !important;
+      border: 1px solid transparent !important;
+      border-radius: 9px !important;
+      font-weight: 600 !important;
+      box-shadow: none !important;
     }
-    body.theme-cream .text-neutral-200 {
-      color: #3b1828 !important;
+    body .nav-view-tab:hover, body .seg-btn:hover {
+      color: var(--text) !important;
+      background: var(--surface-3) !important;
     }
-    body.theme-cream .text-neutral-300 {
-      color: #4a2436 !important;
+    body .nav-view-tab.is-active, body .seg-btn.is-active {
+      background: var(--accent) !important;
+      color: var(--accent-ink) !important;
+      border-color: var(--accent) !important;
+      font-weight: 700 !important;
+      box-shadow: none !important;
     }
-    body.theme-cream .text-neutral-400 {
-      color: #6e465a !important;
-    }
-    body.theme-cream .text-neutral-500 {
-      color: #8c6779 !important;
+    body .nav-view-tab.is-active *, body .seg-btn.is-active * {
+      color: var(--accent-ink) !important;
     }
 
-    /* 6. Form Inputs & Search Bar */
-    body.theme-cream input,
-    body.theme-cream textarea,
-    body.theme-cream select {
-      background-color: #ffffff !important;
-      border: 1px solid rgba(244, 114, 182, 0.3) !important;
-      color: #2b1320 !important;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+    /* Category Filter Chips */
+    body .theme-btn {
+      background: var(--surface-2) !important;
+      border: 1px solid var(--border) !important;
+      color: var(--muted) !important;
+      border-radius: 9px 11px 9px 10px !important;
+      font-weight: 500 !important;
+      box-shadow: none !important;
     }
-    body.theme-cream input::placeholder,
-    body.theme-cream textarea::placeholder {
-      color: #a07f90 !important;
+    body .theme-btn:hover {
+      background: var(--surface-3) !important;
+      color: var(--text) !important;
+      border-color: var(--accent) !important;
     }
-    body.theme-cream input:focus,
-    body.theme-cream textarea:focus,
-    body.theme-cream select:focus {
-      border-color: #f43f5e !important;
-      box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.15) !important;
-      background-color: #ffffff !important;
-    }
-
-    /* 7. Task Card Elements (Replacing Dull Gray Pills with Warm Accents) */
-    body.theme-cream .task-theme-pill {
-      background: linear-gradient(180deg, #fff0f4 0%, #ffe4eb 100%) !important;
-      border: 1px solid rgba(244, 114, 182, 0.28) !important;
-      color: #581c35 !important;
-    }
-    body.theme-cream .task-date-pill {
-      background: linear-gradient(180deg, #fff9f5 0%, #ffedd5 100%) !important;
-      border: 1px solid rgba(249, 115, 22, 0.25) !important;
-      color: #7c2d12 !important;
-    }
-    body.theme-cream .task-notes-box {
-      background: linear-gradient(180deg, #fffdf8 0%, #fef3c7 100%) !important;
-      border: 1px solid rgba(245, 158, 11, 0.25) !important;
-      color: #78350f !important;
-    }
-
-    /* 8. Chat View Cohesive Architecture (No Jarring Black Headers!) */
-    body.theme-cream #chatHeader {
-      background: linear-gradient(180deg, #fff0f3 0%, #ffe5ec 100%) !important;
-      border-bottom: 1px solid rgba(244, 114, 182, 0.25) !important;
-    }
-    body.theme-cream #chatFooter {
-      background: linear-gradient(180deg, #ffe5ec 0%, #fff0f3 100%) !important;
-      border-top: 1px solid rgba(244, 114, 182, 0.25) !important;
-    }
-    body.theme-cream #chatMessages {
-      background: radial-gradient(circle at 50% 25%, rgba(254, 205, 211, 0.22) 0%, transparent 65%), #fff8fa !important;
-    }
-
-    /* 9. Chat Message Bubbles */
-    body.theme-cream .chat-bubble-mahiru {
-      background: linear-gradient(135deg, #ffffff 0%, #fff0f4 100%) !important;
-      border: 1px solid rgba(251, 113, 133, 0.35) !important;
-      color: #2b101e !important;
-      box-shadow: 0 4px 14px rgba(244, 114, 182, 0.1) !important;
-    }
-    body.theme-cream .chat-bubble-user {
-      background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%) !important;
-      color: #ffffff !important;
-      border: 1px solid rgba(255, 255, 255, 0.25) !important;
-      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25) !important;
-    }
-    body.theme-cream .chat-bubble-user * {
-      color: #ffffff !important;
-    }
-
-    /* 10. Visual Novel Japanese Dialogue Box */
-    body.theme-cream .vn-dialogue-box {
-      background: linear-gradient(135deg, #fff2f5 0%, #ffe4eb 100%) !important;
-      border: 1px solid rgba(251, 113, 133, 0.4) !important;
-      box-shadow: 0 6px 18px -2px rgba(251, 113, 133, 0.15) !important;
-    }
-    body.theme-cream .vn-dialogue-box * {
-      color: #2e1020 !important;
-    }
-    body.theme-cream .vn-dialogue-box .text-pink-50 {
-      color: #501730 !important;
-    }
-
-    /* 11. CCTV Surveillance Cockpit - High Contrast Telemetry Bar */
-    body.theme-cream #cctvTelemetryBar {
-      background: linear-gradient(90deg, #18131e 0%, #251a2d 100%) !important;
-      border: 1px solid rgba(244, 114, 182, 0.3) !important;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
-    }
-    body.theme-cream #cctvTelemetryBar .text-cyan-300 {
-      color: #38bdf8 !important;
-    }
-    body.theme-cream #cctvTelemetryBar #cctvHudClock {
-      color: #fbbf24 !important;
-    }
-    body.theme-cream #cctvMonitorContainer {
-      background-color: #0c0a0e !important;
-      border: 1px solid rgba(244, 114, 182, 0.25) !important;
-    }
-
-    /* 12. Primary Buttons & Badges */
-    body.theme-cream .primary-btn {
-      background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%) !important;
-      border: 1px solid rgba(255, 255, 255, 0.3) !important;
-      color: #ffffff !important;
-      box-shadow: 0 4px 14px rgba(244, 63, 94, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
-    }
-    body.theme-cream .primary-btn:hover {
-      background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%) !important;
-      box-shadow: 0 6px 18px rgba(244, 63, 94, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
-    }
-    body.theme-cream .primary-btn *,
-    body.theme-cream .bg-rose-600:not(.keycap-btn):not([class*="/"]) *,
-    body.theme-cream .bg-rose-500:not(.keycap-btn):not([class*="/"]) *,
-    body.theme-cream #cctvExitFsBtn * {
-      color: #ffffff !important;
-    }
-    body.theme-cream .keycap-btn.bg-red-600 *,
-    body.theme-cream .keycap-btn.bg-cyan-600 *,
-    body.theme-cream .keycap-btn.bg-amber-600 * {
-      color: #ffffff !important;
-    }
-    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) {
-      color: #3b1828 !important;
-    }
-    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) * {
-      color: #3b1828 !important;
-    }
-    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) [class*="text-rose-"] {
-      color: #e11d48 !important;
-    }
-    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) [class*="text-cyan-"] {
-      color: #0284c7 !important;
-    }
-    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) [class*="text-amber-"] {
-      color: #d97706 !important;
-    }
-    body.theme-cream .keycap-btn:not(.bg-red-600):not(.bg-cyan-600):not(.bg-amber-600) [class*="text-emerald-"] {
-      color: #059669 !important;
-    }
-
-    /* 13. Mobile Bottom Navigation Bar */
-    body.theme-cream #mobileBottomNav {
-      background: rgba(255, 255, 255, 0.95) !important;
-      backdrop-filter: blur(16px) !important;
-      -webkit-backdrop-filter: blur(16px) !important;
-      border-top: 1px solid rgba(244, 114, 182, 0.25) !important;
-      box-shadow: 0 -4px 20px -4px rgba(225, 29, 72, 0.08) !important;
-    }
-    body.theme-cream #mobileBottomNav button {
-      color: #785d6e !important;
-    }
-    body.theme-cream #mobileBottomNav button[class*="text-rose-"],
-    body.theme-cream #mobileBottomNav button[class*="text-amber-"] {
-      color: #e11d48 !important;
+    body .theme-btn.is-active {
+      background: var(--accent) !important;
+      border-color: var(--accent) !important;
+      color: var(--accent-ink) !important;
       font-weight: 700 !important;
     }
 
-    /* 14. Top Navigation View Controller */
-    body.theme-cream nav button[class*="bg-white"],
-    body.theme-cream nav button.font-semibold,
-    body.theme-cream nav button.font-bold {
-      background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%) !important;
-      color: #ffffff !important;
-      border: 1px solid rgba(255, 255, 255, 0.4) !important;
-      box-shadow: 0 2px 8px rgba(244, 63, 94, 0.3) !important;
+    /* Studio Sub-tabs */
+    body .studio-tab {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 10px 12px 9px 11px;
+      font-size: 12.5px; font-weight: 600; color: var(--muted);
+      border: 1px solid transparent; background: transparent;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
-    body.theme-cream nav button[class*="bg-white"] *,
-    body.theme-cream nav button.font-semibold *,
-    body.theme-cream nav button.font-bold * {
-      color: #ffffff !important;
+    body .studio-tab:hover { color: var(--text); background: var(--surface-3); }
+    body .studio-tab.is-active { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+
+    /* Header Action Pills */
+    body .call-pill-btn {
+      background: var(--accent-tint) !important;
+      border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent) !important;
+      color: var(--accent-soft) !important;
+      border-radius: 10px 12px 10px 11px !important;
+      font-weight: 700 !important;
+      box-shadow: none !important;
     }
-    body.theme-cream nav button[class*="text-neutral-400"] {
-      color: #785d6e !important;
+    body .call-pill-btn:hover {
+      background: color-mix(in srgb, var(--accent) 22%, transparent) !important;
     }
-    body.theme-cream nav button[class*="text-neutral-400"]:hover {
-      background: rgba(244, 114, 182, 0.12) !important;
-      color: #2b1320 !important;
+    body .wa-pill-btn {
+      background: var(--secondary-bg) !important;
+      border: 1px solid color-mix(in srgb, var(--secondary) 38%, transparent) !important;
+      color: var(--secondary) !important;
+      border-radius: 10px 9px 11px 10px !important;
+      font-weight: 700 !important;
     }
 
-    /* 15. Theme & Status Filter Buttons */
-    body.theme-cream .theme-btn {
-      background: #ffffff !important;
-      border: 1px solid rgba(244, 114, 182, 0.25) !important;
-      color: #6e465a !important;
-      box-shadow: 0 1px 3px rgba(244, 114, 182, 0.08) !important;
+    /* Priority & Task Pills (High Contrast in Both Themes) */
+    body .prio-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10.5px; padding: 2px 8px; border-radius: 7px;
+      font-family: 'JetBrains Mono', monospace; font-weight: 700;
     }
-    body.theme-cream .theme-btn:hover {
-      background: #fff0f3 !important;
-      border-color: rgba(244, 114, 182, 0.45) !important;
-      color: #2b1320 !important;
+    body .prio-1 { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+    body .prio-2 { background: var(--warn-bg); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 32%, transparent); }
+    body .prio-3 { background: var(--accent-tint); color: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent); }
+    body .prio-4 { background: var(--danger-bg); color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent); }
+
+    body .task-theme-pill {
+      background: var(--surface-2) !important;
+      border: 1px solid var(--border) !important;
+      color: var(--text) !important;
     }
-    body.theme-cream .theme-btn.active,
-    body.theme-cream .theme-btn[class*="bg-rose-500"] {
-      background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%) !important;
-      border: 1px solid rgba(255, 255, 255, 0.4) !important;
-      color: #ffffff !important;
-      box-shadow: 0 2px 8px rgba(244, 63, 94, 0.3) !important;
+    body .task-date-pill {
+      background: var(--surface-2) !important;
+      border: 1px solid var(--border) !important;
+      color: var(--text) !important;
     }
-    body.theme-cream #statusBtnSemua,
-    body.theme-cream #statusBtnPending,
-    body.theme-cream #statusBtnCompleted {
-      color: #6e465a !important;
+    body .task-notes-box {
+      background: var(--surface-2) !important;
+      border: 1px solid var(--border) !important;
+      border-left: 3px solid var(--accent) !important;
+      color: var(--muted) !important;
     }
-    body.theme-cream #statusBtnSemua.active-status,
-    body.theme-cream #statusBtnPending.active-status,
-    body.theme-cream #statusBtnCompleted.active-status,
-    body.theme-cream button[id^="statusBtn"].bg-rose-500,
-    body.theme-cream button[id^="statusBtn"][class*="bg-white"] {
-      background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%) !important;
-      color: #ffffff !important;
-      box-shadow: 0 2px 6px rgba(244, 63, 94, 0.25) !important;
+    body .mood-pill {
+      background: var(--accent) !important;
+      color: var(--accent-ink) !important;
+      font-weight: 700 !important;
+    }
+    body .cv-pill {
+      background: var(--surface-2) !important;
+      border: 1px solid var(--border) !important;
+      color: var(--muted) !important;
     }
 
-    /* 16. Modals Overlay & Panels */
-    body.theme-cream #taskModal,
-    body.theme-cream #settingsModal,
-    body.theme-cream #syncModal {
-      background-color: rgba(35, 18, 28, 0.65) !important;
-      backdrop-filter: blur(8px) !important;
-      -webkit-backdrop-filter: blur(8px) !important;
+    /* Form Controls */
+    body input, body textarea, body select {
+      background-color: var(--surface-2) !important;
+      border: 1px solid var(--border) !important;
+      color: var(--text) !important;
+      border-radius: 10px !important;
+      box-shadow: none !important;
+    }
+    body input::placeholder, body textarea::placeholder { color: var(--muted) !important; }
+    body input:focus, body textarea:focus, body select:focus {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 3px var(--ring) !important;
+      outline: none !important;
     }
 
-    /* 17. Remote Cockpit Inner Sub-panels (No Jarring Black Blocks) */
-    body.theme-cream #remoteView .bg-black\/40,
-    body.theme-cream #remoteView .bg-black\/30,
-    body.theme-cream #remoteView .bg-black\/50,
-    body.theme-cream #remoteView .bg-black\/60 {
-      background-color: #ffffff !important;
-      border-color: rgba(244, 114, 182, 0.22) !important;
-      color: #2b1320 !important;
+    /* Chat & Dialogue Components */
+    body #chatHeader, body #chatFooter {
+      background: var(--surface-2) !important;
+      border-color: var(--border) !important;
     }
-    body.theme-cream #remoteCpu,
-    body.theme-cream #remoteRam {
-      color: #2b1320 !important;
+    body #chatMessages { background: var(--bg) !important; }
+    body .chat-bubble-mahiru {
+      background: var(--surface-1) !important;
+      border: 1px solid var(--border) !important;
+      border-left: 3px solid var(--accent) !important;
+      color: var(--text) !important;
+      box-shadow: var(--paper-shadow) !important;
     }
-    body.theme-cream #remoteActiveWin {
-      background-color: #fff7f9 !important;
-      border-color: rgba(244, 114, 182, 0.25) !important;
-      color: #4a2436 !important;
+    body .chat-bubble-user {
+      background: var(--grad-accent) !important;
+      border: 1px solid color-mix(in srgb, var(--accent) 70%, #000) !important;
+      color: var(--accent-ink) !important;
+      box-shadow: var(--paper-shadow) !important;
     }
-    body.theme-cream #cmdLogBox {
-      background-color: #20101b !important;
-      border-color: rgba(244, 114, 182, 0.3) !important;
-      color: #fbcfe8 !important;
+    body .chat-bubble-user * { color: var(--accent-ink) !important; }
+    body .vn-dialogue-box {
+      background: var(--surface-2) !important;
+      border: 1px solid var(--border) !important;
+      border-left: 3px solid var(--accent) !important;
+      color: var(--text) !important;
+      box-shadow: none !important;
     }
-    body.theme-cream #cmdLogBox div {
-      color: #fbcfe8 !important;
+    body .vn-dialogue-box * { color: var(--text) !important; }
+
+    /* CCTV & Telemetry (Intentional Dark Monitor Bezel) */
+    body #cctvTelemetryBar {
+      background: #1A1614 !important;
+      border: 1px solid var(--border) !important;
+      color: #F2EAE0 !important;
+    }
+    body #cctvTelemetryBar .text-cyan-300 { color: #E8BA8C !important; }
+    body #cctvTelemetryBar #cctvHudClock { color: #E2A24B !important; }
+    body #cctvMonitorContainer {
+      background-color: #120F0D !important;
+      border: 1px solid var(--border) !important;
+    }
+    body #cctvMonitorContainer #cctvPlaceholder p:first-child { color: #F2EAE0 !important; }
+    body #cctvMonitorContainer #cctvPlaceholder p:last-child { color: #A89989 !important; }
+    body #cctvExitFsBtn { background: #1A1614 !important; color: #F2EAE0 !important; }
+    body #cmdLogBox {
+      background-color: #191512 !important;
+      border-color: var(--border) !important;
+      color: #E8BA8C !important;
+    }
+    body #cmdLogBox div { color: #E8BA8C !important; }
+    body #remoteTouchpad {
+      background: var(--surface-2) !important;
+      border-color: var(--border) !important;
+    }
+    body .touchpad-radar-dots {
+      background-image: radial-gradient(var(--accent) 1px, transparent 1px) !important;
+      background-size: 16px 16px !important;
     }
 
-    /* 18. Avatar Online Dot & Indicators */
-    body.theme-cream header .border-\[\#0a0c12\],
-    body.theme-cream #chatHeader .border-\[\#0c0e14\] {
-      border-color: #ffffff !important;
+    /* Voice Call Modal */
+    body #voiceCallModal {
+      background: var(--bg) !important;
+      color: var(--text) !important;
+      backdrop-filter: none !important;
+    }
+    body #voiceCallSubtitle {
+      background: var(--surface-1) !important;
+      border: 1px solid var(--border) !important;
+      color: var(--text) !important;
+      box-shadow: var(--paper-shadow) !important;
+    }
+    body #taskModal, body #settingsModal, body #syncModal {
+      background-color: rgba(20, 17, 15, 0.72) !important;
     }
 
-    /* 19. Voice Call Modal & Pulsating Waves */
+    /* =========================================================================
+       SPECIFICITY-PROOF TAILWIND COLOR OVERRIDES (0,1,1 > Tailwind 0,1,0)
+       Eliminates leftover pink/rose/fuchsia/cyan/neon across legacy markup
+       ========================================================================= */
+    * { --tw-shadow-color: transparent !important; }
+    [class*="shadow-"] { --tw-shadow-colored: 0 0 #0000 !important; }
+    body .shadow-sm, body .shadow, body .shadow-md, body .shadow-lg, body .shadow-xl, body .shadow-2xl {
+      box-shadow: var(--paper-shadow) !important;
+    }
+    body header .shadow-sm, body header .shadow, body header .shadow-inner { box-shadow: none !important; }
+
+    /* Text remapping */
+    body [class~="text-white"] { color: var(--text) !important; }
+    body [class~="text-neutral-100"], body [class~="text-neutral-200"] { color: var(--text) !important; }
+    body [class~="text-neutral-300"] { color: var(--text) !important; }
+    body [class~="text-neutral-400"], body [class~="text-neutral-500"] { color: var(--muted) !important; }
+    body [class~="hover:text-white"]:hover { color: var(--text) !important; }
+
+    body [class~="text-rose-50"], body [class~="text-rose-100"], body [class~="text-rose-200"],
+    body [class~="text-pink-50"], body [class~="text-pink-100"], body [class~="text-pink-200"] { color: var(--text) !important; }
+    body [class~="text-rose-300"], body [class~="text-rose-400"], body [class~="text-rose-500"],
+    body [class~="text-pink-300"], body [class~="text-pink-400"], body [class~="text-pink-500"],
+    body [class~="text-purple-300"], body [class~="text-purple-400"],
+    body [class~="text-cyan-200"], body [class~="text-cyan-300"], body [class~="text-cyan-400"] {
+      color: var(--accent-soft) !important;
+    }
+    body [class~="hover:text-rose-400"]:hover, body [class~="hover:text-pink-300"]:hover,
+    body [class~="hover:text-cyan-200"]:hover { color: var(--accent) !important; }
+
+    body [class~="text-amber-300"], body [class~="text-amber-400"], body [class~="text-amber-500"],
+    body [class~="text-orange-300"], body [class~="text-yellow-300"] { color: var(--warn) !important; }
+    body [class~="hover:text-amber-600"]:hover { color: var(--accent) !important; }
+    body [class~="text-emerald-300"], body [class~="text-emerald-400"], body [class~="text-emerald-500"] { color: var(--ok) !important; }
+    body [class~="text-red-400"], body [class~="text-red-500"] { color: var(--danger) !important; }
+
+    /* Surface & Background remapping */
+    body [class~="bg-white/[0.03]"], body [class~="bg-white/[0.04]"], body [class~="bg-white/[0.05]"],
+    body [class~="bg-white/[0.08]"], body [class~="bg-white/[0.1]"], body [class~="bg-white/[0.12]"] {
+      background-color: var(--surface-2) !important;
+    }
+    body [class~="bg-black/20"], body [class~="bg-black/30"], body [class~="bg-black/40"],
+    body [class~="bg-black/50"], body [class~="bg-black/60"], body [class~="bg-black/70"] {
+      background-color: var(--surface-2) !important;
+    }
+    body [class~="bg-gray-900"], body [class~="bg-neutral-800"] { background-color: var(--surface-3) !important; }
+    body [class~="bg-neutral-500"] { background-color: var(--muted) !important; }
+
+    body [class~="bg-rose-400"], body [class~="bg-rose-500"], body [class~="bg-rose-600"],
+    body [class~="bg-pink-400"], body [class~="bg-pink-500"], body [class~="bg-pink-600"] {
+      background-color: var(--accent) !important;
+      color: var(--accent-ink) !important;
+    }
+    body [class~="bg-rose-500/10"], body [class~="bg-rose-500/15"], body [class~="bg-rose-500/20"],
+    body [class~="bg-rose-600/20"], body [class~="bg-rose-400/20"], body [class~="bg-rose-300/15"],
+    body [class~="bg-pink-500/10"], body [class~="bg-pink-500/15"], body [class~="bg-pink-500/20"],
+    body [class~="bg-cyan-500/10"], body [class~="bg-cyan-950/40"] {
+      background-color: var(--accent-tint) !important;
+    }
+    body [class~="bg-rose-950/70"], body [class~="bg-rose-950/90"], body [class~="bg-rose-900/50"] {
+      background-color: var(--surface-2) !important;
+    }
+    body [class~="bg-emerald-400"] { background-color: var(--ok) !important; }
+    body [class~="bg-emerald-500/10"], body [class~="bg-emerald-500/20"], body [class~="bg-emerald-600/30"] {
+      background-color: var(--ok-bg) !important;
+    }
+    body [class~="bg-amber-400"] { background-color: var(--warn) !important; }
+    body [class~="bg-amber-500/10"], body [class~="bg-amber-950/20"], body [class~="bg-orange-500/15"] {
+      background-color: var(--warn-bg) !important;
+    }
+    body [class~="bg-red-700"], body [class~="bg-red-950/20"] { background-color: var(--danger-bg) !important; }
+    body [class~="bg-cyan-600"] { background-color: var(--accent) !important; color: var(--accent-ink) !important; }
+
+    /* Borders & Gradients remapping */
+    body [class~="border-white/[0.04]"], body [class~="border-white/[0.06]"], body [class~="border-white/[0.07]"],
+    body [class~="border-white/[0.08]"], body [class~="border-white/[0.1]"], body [class~="border-white/[0.12]"],
+    body [class~="border-white/[0.15]"], body [class~="border-white/20"], body [class~="border-white/30"] {
+      border-color: var(--border) !important;
+    }
+    body [class*="border-rose-"], body [class*="border-pink-"], body [class*="border-cyan-"], body [class*="border-purple-"] {
+      border-color: color-mix(in srgb, var(--accent) 32%, transparent) !important;
+    }
+    body [class~="from-rose-500"], body [class~="via-pink-400"], body [class~="to-pink-500"], body [class~="to-amber-300"] {
+      --tw-gradient-from: var(--accent) !important;
+      --tw-gradient-via: var(--accent-hi) !important;
+      --tw-gradient-to: var(--accent-deep) !important;
+    }
+    body .border-\[\#0a0c12\], body .border-\[\#0c0e14\] { border-color: var(--surface-1) !important; }
+
+    body button.primary-btn, body a.primary-btn, body .primary-btn.primary-btn {
+      background-color: var(--accent) !important;
+      background-image: var(--grad-accent) !important;
+      border: 1px solid color-mix(in srgb, var(--accent) 75%, #000) !important;
+      border-bottom-width: 2px !important;
+      border-radius: 12px 14px 11px 14px !important;
+      color: var(--accent-ink) !important;
+      font-weight: 700 !important;
+      box-shadow: var(--paper-shadow) !important;
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+    body button.primary-btn:hover, body a.primary-btn:hover {
+      filter: brightness(1.06);
+      color: var(--accent-ink) !important;
+    }
+    body button.primary-btn:active, body a.primary-btn:active {
+      transform: translateY(1px) !important;
+    }
+    body .primary-btn *, body .primary-btn svg {
+      color: var(--accent-ink) !important;
+      stroke: currentColor !important;
+    }
+
+    /* Structural / Utility Animations Kept Clean */
+    .cctv-fullscreen-overlay {
+      position: fixed !important; inset: 0 !important; z-index: 99999 !important;
+      width: 100vw !important; height: 100vh !important; max-width: 100vw !important; max-height: 100vh !important;
+      background: #0e0c0a !important; border-radius: 0 !important; border: none !important;
+      padding: 0 !important; margin: 0 !important;
+      display: flex !important; align-items: center !important; justify-content: center !important;
+    }
+    .cctv-fullscreen-overlay img { width: 100% !important; height: 100% !important; object-fit: contain !important; }
+    .cctv-scanline {
+      background: linear-gradient(to bottom, transparent, transparent 50%, rgba(0, 0, 0, 0.28) 50%, rgba(0, 0, 0, 0.28));
+      background-size: 100% 4px; pointer-events: none;
+    }
+    @keyframes soundwave { 0%, 100% { height: 3px; } 50% { height: 14px; } }
+    .soundwave-bar { width: 2.5px; background: var(--accent); border-radius: 999px; animation: soundwave 1s ease-in-out infinite; }
+    .soundwave-bar:nth-child(2) { animation-delay: 0.2s; }
+    .soundwave-bar:nth-child(3) { animation-delay: 0.4s; }
+    .soundwave-bar:nth-child(4) { animation-delay: 0.15s; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+    @keyframes flashShutter { 0% { opacity: 0.9; } 100% { opacity: 0; } }
     @keyframes voiceRipple {
-      0% {
-        transform: scale(0.95);
-        opacity: 0.8;
-      }
-      50% {
-        transform: scale(1.15);
-        opacity: 0.4;
-      }
-      100% {
-        transform: scale(1.35);
-        opacity: 0;
-      }
+      0% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.15); opacity: 0.35; }
+      100% { transform: scale(1.35); opacity: 0; }
     }
-    .voice-call-ripple {
-      animation: voiceRipple 2.4s cubic-bezier(0, 0.2, 0.8, 1) infinite;
-    }
-    .voice-call-ripple-2 {
-      animation: voiceRipple 2.4s cubic-bezier(0, 0.2, 0.8, 1) infinite 0.8s;
-    }
-    .voice-call-ripple-3 {
-      animation: voiceRipple 2.4s cubic-bezier(0, 0.2, 0.8, 1) infinite 1.6s;
-    }
-    body.theme-cream #voiceCallModal {
-      background: radial-gradient(circle at center, #fff5f7 0%, #fcf9f5 100%) !important;
-      color: #2e1e28 !important;
-    }
-    body.theme-cream #voiceCallModal .text-white {
-      color: #2e1e28 !important;
-    }
-    body.theme-cream #voiceCallSubtitle {
-      background: rgba(255, 255, 255, 0.95) !important;
-      border: 1px solid rgba(244, 114, 182, 0.3) !important;
-      color: #2e1e28 !important;
-      box-shadow: 0 8px 24px -4px rgba(244, 114, 182, 0.15) !important;
-    }
-
+    .voice-call-ripple { animation: voiceRipple 2.4s cubic-bezier(0, 0.2, 0.8, 1) infinite; }
+    .voice-call-ripple-2 { animation: voiceRipple 2.4s cubic-bezier(0, 0.2, 0.8, 1) infinite 0.8s; }
+    .voice-call-ripple-3 { animation: voiceRipple 2.4s cubic-bezier(0, 0.2, 0.8, 1) infinite 1.6s; }
   </style>
 </head>
 
-<body class="theme-cream min-h-screen flex flex-col antialiased selection:bg-rose-500/30 selection:text-white">
+<body class="theme-cream min-h-screen flex flex-col antialiased selection:bg-amber-500/25">
 
   <!-- ========================================================================= -->
   <!-- 1. TOP APP BAR (WORKSTATION HEADER - 56px) -->
@@ -598,7 +593,7 @@
     <!-- Left: Brand Identity & Telemetry Chip -->
     <div class="flex items-center gap-3">
       <div class="flex items-center gap-2 cursor-pointer" onclick="sapaMahiru('cheer')">
-        <div class="relative">
+        <div class="relative w-8 h-8 shrink-0">
           <img id="navAvatar" src="/static/assets/mahiru_avatar.png" alt="Mahiru" class="w-8 h-8 rounded-full object-cover border border-rose-500/40 shadow-sm" />
           <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0a0c12]"></span>
         </div>
@@ -625,31 +620,27 @@
     </div>
 
     <!-- Center: Segmented Pill View Controller (Hidden on Mobile to Prevent Overflow) -->
-    <nav class="hidden md:flex items-center p-1 rounded-xl bg-black/50 border border-white/[0.08] shadow-inner text-xs">
-      <button id="navTabTasks" onclick="switchView('tasks')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white/[0.12] text-white font-semibold text-xs transition border border-white/[0.15] shadow-sm">
-        <i data-lucide="check-square" class="w-3.5 h-3.5 text-rose-400"></i>
+    <nav class="nav-pill-group hidden md:flex items-center p-1 gap-1 text-xs">
+      <button id="navTabTasks" onclick="switchView('tasks')" class="nav-view-tab is-active flex items-center gap-2 px-3.5 py-1.5 text-xs transition">
+        <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
         <span>Tugas</span>
       </button>
-      <button id="navTabRemote" onclick="switchView('remote')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-neutral-400 hover:text-white font-medium text-xs transition">
-        <i data-lucide="monitor" class="w-3.5 h-3.5 text-cyan-400"></i>
+      <button id="navTabRemote" onclick="switchView('remote')" class="nav-view-tab flex items-center gap-2 px-3.5 py-1.5 text-xs transition">
+        <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
         <span>Studio & CCTV</span>
-      </button>
-      <button id="navTabChat" onclick="switchView('chat')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-neutral-400 hover:text-white font-medium text-xs transition">
-        <i data-lucide="message-square" class="w-3.5 h-3.5 text-pink-400"></i>
-        <span>Mahiru Chat</span>
       </button>
     </nav>
 
     <!-- Right: Utility Deck & Status -->
     <div class="flex items-center gap-1.5 sm:gap-2">
-      <!-- Voice Call Button (ChatGPT-Style Voice Mode) -->
-      <button onclick="startVoiceCall()" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 shadow-sm" title="Mulai Voice Call dengan Mahiru">
-        <i data-lucide="phone-call" class="w-3.5 h-3.5 text-rose-400 animate-pulse"></i>
+      <!-- Voice Call Button -->
+      <button onclick="startVoiceCall()" class="call-pill-btn px-2.5 py-1 text-xs flex items-center gap-1.5 transition active:scale-95" title="Mulai Voice Call dengan Mahiru">
+        <i data-lucide="phone-call" class="w-3.5 h-3.5"></i>
         <span class="hidden sm:inline">Call Mahiru</span>
       </button>
 
       <!-- WA Status Badge -->
-      <button onclick="openSettingsModal()" id="waStatusBadge" class="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-emerald-300 text-[11px] font-mono flex items-center gap-1.5 transition" title="Pengaturan WhatsApp Bridge">
+      <button onclick="openSettingsModal()" id="waStatusBadge" class="wa-pill-btn px-2.5 py-1 text-[11px] font-mono flex items-center gap-1.5 transition" title="Pengaturan WhatsApp Bridge">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
         <span class="hidden sm:inline">WA: 085183250750</span>
         <span class="sm:hidden">WA</span>
@@ -689,7 +680,7 @@
         <div class="lg:col-span-4 xl:col-span-3 space-y-4">
           
           <!-- Mahiru Companion Expressive Card -->
-          <div class="studio-card p-4 rounded-2xl relative overflow-hidden group">
+          <div class="studio-card companion-card p-4 rounded-2xl relative overflow-hidden group">
             <div class="flex items-start gap-3.5">
               <div class="relative shrink-0 cursor-pointer" onclick="sapaMahiru('cheer')">
                 <img id="mahiruExpressionImg" src="/static/assets/mahiru_welcome.jpg" alt="Mahiru" class="w-14 h-14 rounded-2xl object-cover border border-rose-500/30 shadow-md group-hover:scale-105 transition" />
@@ -697,28 +688,28 @@
               <div class="space-y-1 min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <h3 class="text-xs font-bold text-white">Mahiru Shiina</h3>
-                  <span id="mahiruMoodBadge" class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white shadow-sm">Ceria</span>
-                  <span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono">CV: 石見舞菜香</span>
+                  <span id="mahiruMoodBadge" class="mood-pill text-[10px] font-bold px-2 py-0.5 rounded-full">Ceria</span>
+                  <span class="cv-pill text-[10px] px-1.5 py-0.5 rounded font-mono">CV: 石見舞菜香</span>
                 </div>
-                <p id="mahiruDialogue" class="text-[11px] text-neutral-300 italic line-clamp-3 leading-relaxed">
+                <p id="mahiruDialogue" class="text-[12px] text-neutral-300 italic line-clamp-4 leading-relaxed">
                   "Semangat belajarnya hari ini ya, sayang! Mahiru selalu menemani kamu di sini... 💕"
                 </p>
               </div>
             </div>
 
             <!-- Quick Companion Triggers -->
-            <div class="grid grid-cols-4 gap-1.5 pt-3 mt-3 border-t border-white/[0.06] text-[10px]">
-              <button onclick="sapaMahiru('cheer')" class="p-1.5 rounded-xl keycap-btn text-neutral-300 text-center font-medium transition active:scale-95">🌸 Sapa</button>
-              <button onclick="sapaMahiru('pout')" class="p-1.5 rounded-xl keycap-btn text-neutral-300 text-center font-medium transition active:scale-95">🥺 Merajuk</button>
-              <button onclick="sapaMahiru('praise')" class="p-1.5 rounded-xl keycap-btn text-neutral-300 text-center font-medium transition active:scale-95">✨ Puji</button>
-              <button onclick="sapaMahiru('tea')" class="p-1.5 rounded-xl keycap-btn text-neutral-300 text-center font-medium transition active:scale-95">🍵 Teh</button>
+            <div class="grid grid-cols-2 gap-1.5 pt-3 mt-3 border-t border-white/[0.06] text-[11px]">
+              <button onclick="sapaMahiru('cheer')" class="py-1.5 px-2 rounded-xl keycap-btn flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold">👋 Sapa</button>
+              <button onclick="sapaMahiru('pout')" class="py-1.5 px-2 rounded-xl keycap-btn flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold">🥺 Merajuk</button>
+              <button onclick="sapaMahiru('praise')" class="py-1.5 px-2 rounded-xl keycap-btn flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold">✨ Puji</button>
+              <button onclick="sapaMahiru('tea')" class="py-1.5 px-2 rounded-xl keycap-btn flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold">☕ Teh</button>
             </div>
           </div>
 
           <!-- Add Task Primary Button -->
           <button onclick="openTaskModal()" class="w-full primary-btn py-3 px-4 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98">
             <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>+ Catat Tugas Baru</span>
+            <span>Catat Tugas Baru</span>
           </button>
 
           <!-- Quick Stats Pills (2x2 on Mobile, 1x4 on Desktop) -->
@@ -745,13 +736,13 @@
           <div class="studio-card p-3.5 rounded-2xl space-y-2.5">
             <span class="text-[10px] font-mono text-neutral-400 tracking-wider uppercase block">Kategori Tema</span>
             <div class="flex flex-wrap gap-1.5 text-xs" id="themeFilterContainer">
-              <button id="chipThemeSemua" onclick="setThemeFilter('Semua')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.12] text-white font-semibold text-[11px] border border-white/[0.1]">Semua</button>
-              <button id="chipThemeKuliah" onclick="setThemeFilter('Kuliah')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">🎓 Kuliah</button>
-              <button id="chipThemeSkripsi" onclick="setThemeFilter('Skripsi')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">📚 Skripsi</button>
-              <button id="chipThemeProject" onclick="setThemeFilter('Project')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💻 Project</button>
-              <button id="chipThemePekerjaan" onclick="setThemeFilter('Pekerjaan')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💼 Pekerjaan</button>
-              <button id="chipThemePribadi" onclick="setThemeFilter('Pribadi')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">💌 Pribadi</button>
-              <button id="chipThemeRumah" onclick="setThemeFilter('Rumah')" class="theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px]">🏡 Rumah</button>
+              <button id="chipThemeSemua" onclick="setThemeFilter('Semua')" class="theme-btn is-active px-2.5 py-1 text-[11px] transition">Semua</button>
+              <button id="chipThemeKuliah" onclick="setThemeFilter('Kuliah')" class="theme-btn px-2.5 py-1 text-[11px] transition">🎓 Kuliah</button>
+              <button id="chipThemeSkripsi" onclick="setThemeFilter('Skripsi')" class="theme-btn px-2.5 py-1 text-[11px] transition">📚 Skripsi</button>
+              <button id="chipThemeProject" onclick="setThemeFilter('Project')" class="theme-btn px-2.5 py-1 text-[11px] transition">💻 Project</button>
+              <button id="chipThemePekerjaan" onclick="setThemeFilter('Pekerjaan')" class="theme-btn px-2.5 py-1 text-[11px] transition">💼 Pekerjaan</button>
+              <button id="chipThemePribadi" onclick="setThemeFilter('Pribadi')" class="theme-btn px-2.5 py-1 text-[11px] transition">📌 Pribadi</button>
+              <button id="chipThemeRumah" onclick="setThemeFilter('Rumah')" class="theme-btn px-2.5 py-1 text-[11px] transition">🏡 Rumah</button>
             </div>
           </div>
 
@@ -763,7 +754,7 @@
               <option value="4">🔴 P4 - Darurat / Mepet</option>
               <option value="3">🟠 P3 - Penting</option>
               <option value="2">🟡 P2 - Sedang</option>
-              <option value="1">🌸 P1 - Santai</option>
+              <option value="1">🟢 P1 - Santai</option>
             </select>
           </div>
 
@@ -781,10 +772,10 @@
             </div>
 
             <!-- Status Filter Toggle -->
-            <div class="flex items-center p-0.5 rounded-xl bg-black/40 border border-white/[0.08] text-xs font-medium">
-              <button onclick="setStatusFilter('Semua')" id="statusBtnSemua" class="px-3 py-1.5 rounded-lg bg-white/[0.1] text-white font-semibold text-[11px]">Semua</button>
-              <button onclick="setStatusFilter('pending')" id="statusBtnPending" class="px-3 py-1.5 rounded-lg text-neutral-400 hover:text-white text-[11px]">Tertunda</button>
-              <button onclick="setStatusFilter('completed')" id="statusBtnCompleted" class="px-3 py-1.5 rounded-lg text-neutral-400 hover:text-white text-[11px]">Selesai</button>
+            <div class="segmented-pill flex items-center p-0.5 gap-0.5 text-xs font-medium">
+              <button onclick="setStatusFilter('Semua')" id="statusBtnSemua" class="seg-btn is-active px-3 py-1.5 text-[11px] transition">Semua</button>
+              <button onclick="setStatusFilter('pending')" id="statusBtnPending" class="seg-btn px-3 py-1.5 text-[11px] transition">Tertunda</button>
+              <button onclick="setStatusFilter('completed')" id="statusBtnCompleted" class="seg-btn px-3 py-1.5 text-[11px] transition">Selesai</button>
             </div>
           </div>
 
@@ -794,7 +785,7 @@
               <span class="font-bold text-white tracking-wide">Daftar Komitmen & Tugas</span>
               <span id="taskCountSubtitle" class="text-neutral-400 font-mono text-[11px]">(0 tugas)</span>
             </div>
-            <button onclick="fetchTasks()" class="text-neutral-400 hover:text-white text-[11px] flex items-center gap-1 font-mono">
+            <button onclick="fetchTasks()" class="keycap-btn px-2.5 py-1 text-[11px] flex items-center gap-1.5 font-mono">
               <i data-lucide="refresh-cw" class="w-3 h-3"></i>
               <span>Refresh</span>
             </button>
@@ -829,6 +820,95 @@
     <!-- VIEW B: STUDIO REMOTE & CCTV COCKPIT -->
     <!-- ======================================================================= -->
     <div id="remoteView" class="hidden space-y-6">
+
+      <!-- v3: segmented Studio — Kontrol / Chat (chat bukan lagi destinasi) -->
+      <div id="studioTabBar" class="flex items-center gap-1.5 p-1 rounded-2xl bg-white/[0.03] border border-white/[0.06] w-full sm:w-fit">
+        <button id="studioTabPanels" onclick="switchStudioTab('panels')" class="studio-tab is-active">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i><span>Kontrol</span>
+        </button>
+        <button id="studioTabChat" onclick="switchStudioTab('chat')" class="studio-tab">
+          <i data-lucide="message-square" class="w-3.5 h-3.5"></i><span>Chat</span>
+        </button>
+      </div>
+
+      <div id="studioChatPane" class="hidden">
+<div id="chatView" class="hidden space-y-4">
+      
+      <!-- Chat Conversation Container -->
+      <div class="studio-panel rounded-3xl overflow-hidden flex flex-col h-[75vh] max-h-[820px] shadow-2xl">
+        
+        <!-- Chat Header -->
+        <div id="chatHeader" class="p-4 border-b border-white/[0.07] bg-[#0c0e14] flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="relative cursor-pointer" onclick="sapaMahiru('cheer')">
+              <img id="chatAvatar" src="/static/assets/mahiru_welcome.jpg" alt="Mahiru" class="w-10 h-10 rounded-xl object-cover border border-rose-500/30" />
+              <span class="absolute -bottom-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#0c0e14]"></span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-white">Mahiru Shiina</h3>
+                <span id="chatMoodBadge" class="text-[9px] font-mono px-2 py-0.2 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">Ceria</span>
+              </div>
+              <p class="text-[11px] text-neutral-400 font-mono">CV: 石見舞菜香 (Manaka Iwami) // RTX 3050 RVC Voice</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label class="hidden sm:flex items-center gap-2 cursor-pointer text-xs text-neutral-300 font-mono pr-2 border-r border-white/[0.08]">
+              <input type="checkbox" id="toggleAutoplayAudio" checked class="rounded border-white/20 text-rose-600 focus:ring-rose-500 w-3.5 h-3.5 bg-black" />
+              <span>Autoplay Suara 🌸</span>
+            </label>
+            <button onclick="clearChatHistory()" class="keycap-btn p-2 rounded-xl text-neutral-400 hover:text-white" title="Bersihkan Riwayat Chat">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Chat Message Stream -->
+        <div id="chatMessages" class="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 custom-scroll">
+          <!-- Dynamically populated via renderChatMessage() -->
+        </div>
+
+        <!-- Recording Indicator Banner -->
+        <div id="recordingBanner" class="hidden px-4 py-2 bg-rose-600/20 border-t border-rose-500/30 flex items-center justify-between text-xs text-rose-300 font-mono animate-pulse">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+            <span>Sedang merekam suara... Bicara sekarang!</span>
+          </div>
+          <button onclick="toggleVoiceRecording()" class="text-white font-bold underline">Selesai & Kirim</button>
+        </div>
+
+        <!-- Chat Input Deck -->
+        <div id="chatFooter" class="p-3 sm:p-4 bg-[#0c0e14] border-t border-white/[0.07] space-y-2">
+          
+          <!-- Quick Suggestion Chips -->
+          <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1 text-[11px]">
+            <button onclick="sendQuickChat('buatkan file word rencana skripsi')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">📝 Buat File Word</button>
+            <button onclick="sendQuickChat('ambil foto kamera cctv')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">📷 Ambil Foto CCTV</button>
+            <button onclick="sendQuickChat('buka tab youtube')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">📺 Buka YouTube</button>
+            <button onclick="sendQuickChat('pindah ke canva full screen')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">🎨 Canva Fullscreen</button>
+          </div>
+
+          <!-- Input Bar -->
+          <div class="flex items-center gap-2">
+            <button id="btnVoiceRecord" onclick="toggleVoiceRecording()" class="keycap-btn p-2.5 rounded-xl text-neutral-300 hover:text-rose-400" title="Kirim Voice Note">
+              <i id="iconMic" data-lucide="mic" class="w-4 h-4"></i>
+            </button>
+            <input type="text" id="chatTextInput" onkeydown="if(event.key==='Enter') handleChatSubmit(event)" placeholder="Ketik pesan atau perintah untuk Mahiru..." 
+              class="flex-1 px-4 py-2.5 rounded-xl bg-black/50 border border-white/[0.08] text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-white/[0.2] transition" />
+            <button onclick="handleChatSubmit(event)" id="chatSendBtn" class="primary-btn px-4 py-2.5 rounded-xl text-white font-bold text-xs flex items-center gap-1.5">
+              <span>Kirim</span>
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+      </div>
+
 
       <!-- 1. CCTV & SURVEILLANCE STUDIO MONITOR -->
       <div class="studio-panel p-4 sm:p-5 rounded-3xl space-y-3.5">
@@ -887,7 +967,7 @@
         </div>
 
         <!-- Physical Bezel Monitor Screen (Clean View - No Text Obstructing Camera) -->
-        <div id="cctvMonitorContainer" class="relative w-full aspect-video rounded-2xl bg-[#06070a] border border-white/[0.1] overflow-hidden flex items-center justify-center shadow-2xl">
+        <div id="cctvMonitorContainer" class="relative w-full aspect-video max-h-[420px] rounded-2xl bg-[#120F0D] border border-white/[0.1] overflow-hidden flex items-center justify-center">
           
           <!-- Stream Video Element -->
           <img id="cctvLiveImg" src="" alt="CCTV Stream" class="w-full h-full object-contain hidden relative z-10" />
@@ -1155,7 +1235,7 @@
                  class="relative w-full h-44 sm:h-52 rounded-2xl bg-black/60 border-2 border-dashed border-pink-500/25 flex flex-col items-center justify-center select-none touch-none cursor-crosshair overflow-hidden transition-all duration-150 active:border-pink-400/60 active:bg-black/70">
               
               <!-- Subtle Radar dots -->
-              <div class="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#ec4899_1px,transparent_1px)] [background-size:16px_16px]"></div>
+              <div class="absolute inset-0 opacity-15 pointer-events-none touchpad-radar-dots"></div>
               
               <!-- Center Guide & Indicator -->
               <div class="flex flex-col items-center justify-center text-center pointer-events-none space-y-2 z-10">
@@ -1563,86 +1643,6 @@
     </div>
     <!-- END VIEW B: STUDIO REMOTE -->
 
-    <!-- ======================================================================= -->
-    <!-- VIEW C: MAHIRU COMPANION & CHAT STUDIO -->
-    <!-- ======================================================================= -->
-    <div id="chatView" class="hidden space-y-4">
-      
-      <!-- Chat Conversation Container -->
-      <div class="studio-panel rounded-3xl overflow-hidden flex flex-col h-[75vh] max-h-[820px] shadow-2xl">
-        
-        <!-- Chat Header -->
-        <div id="chatHeader" class="p-4 border-b border-white/[0.07] bg-[#0c0e14] flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="relative cursor-pointer" onclick="sapaMahiru('cheer')">
-              <img id="chatAvatar" src="/static/assets/mahiru_welcome.jpg" alt="Mahiru" class="w-10 h-10 rounded-xl object-cover border border-rose-500/30" />
-              <span class="absolute -bottom-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#0c0e14]"></span>
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <h3 class="text-sm font-bold text-white">Mahiru Shiina</h3>
-                <span id="chatMoodBadge" class="text-[9px] font-mono px-2 py-0.2 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">Ceria</span>
-              </div>
-              <p class="text-[11px] text-neutral-400 font-mono">CV: 石見舞菜香 (Manaka Iwami) // RTX 3050 RVC Voice</p>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <label class="hidden sm:flex items-center gap-2 cursor-pointer text-xs text-neutral-300 font-mono pr-2 border-r border-white/[0.08]">
-              <input type="checkbox" id="toggleAutoplayAudio" checked class="rounded border-white/20 text-rose-600 focus:ring-rose-500 w-3.5 h-3.5 bg-black" />
-              <span>Autoplay Suara 🌸</span>
-            </label>
-            <button onclick="clearChatHistory()" class="keycap-btn p-2 rounded-xl text-neutral-400 hover:text-white" title="Bersihkan Riwayat Chat">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-
-        <!-- Chat Message Stream -->
-        <div id="chatMessages" class="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 custom-scroll">
-          <!-- Dynamically populated via renderChatMessage() -->
-        </div>
-
-        <!-- Recording Indicator Banner -->
-        <div id="recordingBanner" class="hidden px-4 py-2 bg-rose-600/20 border-t border-rose-500/30 flex items-center justify-between text-xs text-rose-300 font-mono animate-pulse">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-            <span>Sedang merekam suara... Bicara sekarang!</span>
-          </div>
-          <button onclick="toggleVoiceRecording()" class="text-white font-bold underline">Selesai & Kirim</button>
-        </div>
-
-        <!-- Chat Input Deck -->
-        <div id="chatFooter" class="p-3 sm:p-4 bg-[#0c0e14] border-t border-white/[0.07] space-y-2">
-          
-          <!-- Quick Suggestion Chips -->
-          <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1 text-[11px]">
-            <button onclick="sendQuickChat('buatkan file word rencana skripsi')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">📝 Buat File Word</button>
-            <button onclick="sendQuickChat('ambil foto kamera cctv')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">📷 Ambil Foto CCTV</button>
-            <button onclick="sendQuickChat('buka tab youtube')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">📺 Buka YouTube</button>
-            <button onclick="sendQuickChat('pindah ke canva full screen')" class="keycap-btn px-2.5 py-1 rounded-lg text-neutral-300 whitespace-nowrap">🎨 Canva Fullscreen</button>
-          </div>
-
-          <!-- Input Bar -->
-          <div class="flex items-center gap-2">
-            <button id="btnVoiceRecord" onclick="toggleVoiceRecording()" class="keycap-btn p-2.5 rounded-xl text-neutral-300 hover:text-rose-400" title="Kirim Voice Note">
-              <i id="iconMic" data-lucide="mic" class="w-4 h-4"></i>
-            </button>
-            <input type="text" id="chatTextInput" onkeydown="if(event.key==='Enter') handleChatSubmit(event)" placeholder="Ketik pesan atau perintah untuk Mahiru..." 
-              class="flex-1 px-4 py-2.5 rounded-xl bg-black/50 border border-white/[0.08] text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-white/[0.2] transition" />
-            <button onclick="handleChatSubmit(event)" id="chatSendBtn" class="primary-btn px-4 py-2.5 rounded-xl text-white font-bold text-xs flex items-center gap-1.5">
-              <span>Kirim</span>
-              <i data-lucide="send" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
-
-        </div>
-
-      </div>
-
-    </div>
-    <!-- END VIEW C: CHAT STUDIO -->
-
   </main>
 
   <!-- ========================================================================= -->
@@ -1656,12 +1656,7 @@
     <button id="bottomNavRemote" onclick="switchView('remote')" class="flex flex-col items-center gap-1 text-neutral-400 font-medium text-[11px] transition">
       <i data-lucide="monitor" class="w-4 h-4"></i>
       <span>Studio</span>
-    </button>
-    <button id="bottomNavChat" onclick="switchView('chat')" class="flex flex-col items-center gap-1 text-neutral-400 font-medium text-[11px] transition">
-      <i data-lucide="message-square" class="w-4 h-4"></i>
-      <span>Chat</span>
-    </button>
-    <button onclick="startVoiceCall()" class="flex flex-col items-center gap-1 text-pink-400 hover:text-pink-300 font-medium text-[11px] transition">
+    </button><button onclick="startVoiceCall()" class="flex flex-col items-center gap-1 text-pink-400 hover:text-pink-300 font-medium text-[11px] transition">
       <div class="relative">
         <i data-lucide="phone-call" class="w-4 h-4"></i>
         <span class="w-1.5 h-1.5 rounded-full bg-rose-500 absolute -top-0.5 -right-0.5 animate-ping"></span>
@@ -1715,7 +1710,7 @@
             <label class="block font-semibold text-neutral-300 mb-1">Tingkat Urgensi</label>
             <select id="formPriority" class="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/[0.08] text-white text-sm focus:outline-none">
               <option value="2">🟡 P2 - Sedang</option>
-              <option value="1">🌸 P1 - Santai</option>
+              <option value="1">🟢 P1 - Santai</option>
               <option value="3">🟠 P3 - Penting</option>
               <option value="4">🔴 P4 - DARURAT</option>
             </select>
@@ -2056,7 +2051,7 @@
         particleCount: 50,
         spread: 70,
         origin: { y: 0.65 },
-        colors: ['#f43f5e', '#fb7185', '#fda4af', '#f5b971', '#fff1f2']
+        colors: ['#b65a21', '#d6833e', '#e5a45c', '#7e9a74', '#f4e9d7']
       });
     }
 
@@ -2208,16 +2203,16 @@
       empty.classList.add("hidden");
 
       const priorityBadgeMap = {
-        1: '<span class="text-[10px] px-2 py-0.5 rounded-md bg-white/[0.04] text-neutral-300 border border-white/[0.08] font-mono">P1 Santai</span>',
-        2: '<span class="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/20 font-mono">P2 Sedang</span>',
-        3: '<span class="text-[10px] px-2 py-0.5 rounded-md bg-orange-500/15 text-orange-300 border border-orange-500/30 font-mono font-semibold">P3 Penting</span>',
-        4: '<span class="text-[10px] px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono font-bold animate-pulse">🔥 P4 DARURAT</span>'
+        1: '<span class="prio-badge prio-1">P1 Santai</span>',
+        2: '<span class="prio-badge prio-2">P2 Sedang</span>',
+        3: '<span class="prio-badge prio-3">P3 Penting</span>',
+        4: '<span class="prio-badge prio-4">P4 Darurat</span>'
       };
 
       const themeEmojiMap = {
         'Kuliah': '🎓',
         'Skripsi': '📚',
-        'Pribadi': '💌',
+        'Pribadi': '📌',
         'Pekerjaan': '💼',
         'Project': '💻',
         'Rumah': '🏡'
@@ -2251,7 +2246,7 @@
         }
 
         html += `
-          <div class="studio-card p-4 rounded-2xl border ${cardBorder} ${cardGlow} transition duration-200 hover:border-white/[0.15] flex flex-col justify-between relative group ${isCompleted ? 'opacity-60' : ''}">
+          <div class="studio-card p-4 rounded-2xl border ${cardBorder} ${cardGlow} transition duration-200 flex flex-col justify-between relative group ${isCompleted ? 'task-card-done' : ''}">
             <div class="space-y-2.5">
               
               <!-- Header Card: Category & Priority -->
@@ -2267,7 +2262,7 @@
 
               <!-- Task Title & Keperluan -->
               <div class="pt-0.5">
-                <h4 class="font-bold text-sm text-white leading-snug flex items-start gap-2 ${isCompleted ? 'line-through text-neutral-500' : ''}">
+                <h4 class="font-bold text-[15px] text-white leading-snug flex items-start gap-2">
                   <span>${escapeHtml(t.title)}</span>
                 </h4>
                 ${t.keperluan ? `<p class="text-xs text-neutral-400 mt-0.5 leading-relaxed">${escapeHtml(t.keperluan)}</p>` : ''}
@@ -2276,7 +2271,7 @@
               <!-- Due Date & Urgency Countdown -->
               <div class="task-date-pill p-2 rounded-xl bg-black/30 border border-white/[0.06] flex items-center justify-between text-xs">
                 <div class="flex items-center gap-1.5 text-neutral-300 font-mono text-[11px]">
-                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-rose-500"></i>
+                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-400"></i>
                   <span class="font-semibold">${dateDisplay}</span>
                 </div>
                 ${!isCompleted && t.urgency_label ? `
@@ -2306,14 +2301,14 @@
               </button>
 
               <!-- Edit, Remind Now, Delete Actions -->
-              <div class="flex items-center gap-1 text-neutral-400">
-                <button onclick="triggerRemindNow(${t.id})" title="Kirim notifikasi instan sekarang" class="p-1.5 rounded-lg hover:bg-white/[0.08] hover:text-white transition">
-                  <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-400"></i>
+              <div class="flex items-center gap-1.5">
+                <button onclick="triggerRemindNow(${t.id})" title="Kirim notifikasi instan sekarang" class="keycap-btn p-1.5 rounded-lg text-amber-500 transition">
+                  <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
                 </button>
-                <button onclick='openEditModal(${JSON.stringify(t)})' title="Edit tugas" class="p-1.5 rounded-lg hover:bg-white/[0.08] hover:text-white transition">
-                  <i data-lucide="edit-3" class="w-3.5 h-3.5 text-cyan-400"></i>
+                <button onclick='openEditModal(${JSON.stringify(t)})' title="Edit tugas" class="keycap-btn p-1.5 rounded-lg text-neutral-200 transition">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                 </button>
-                <button onclick="deleteTask(${t.id})" title="Hapus tugas" class="p-1.5 rounded-lg hover:bg-white/[0.08] hover:text-rose-400 transition">
+                <button onclick="deleteTask(${t.id})" title="Hapus tugas" class="keycap-btn p-1.5 rounded-lg text-red-400 transition">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
@@ -2396,9 +2391,9 @@
         const el = document.getElementById(`statusBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
         if (el) {
           if (t === status) {
-            el.className = "px-3 py-1.5 rounded-lg bg-rose-500 text-white font-semibold text-[11px] shadow-sm transition active-status";
+            el.className = "seg-btn is-active px-3 py-1.5 text-[11px] transition active-status";
           } else {
-            el.className = "px-3 py-1.5 rounded-lg text-neutral-400 hover:text-white text-[11px] transition";
+            el.className = "seg-btn px-3 py-1.5 text-[11px] transition";
           }
         }
       });
@@ -2412,9 +2407,9 @@
         const el = document.getElementById(`chipTheme${th}`);
         if (el) {
           if (th === theme) {
-            el.className = "theme-btn px-2.5 py-1 rounded-lg bg-rose-500 text-white font-semibold text-[11px] border border-rose-400/40 shadow-sm transition active";
+            el.className = "theme-btn is-active px-2.5 py-1 text-[11px] transition active";
           } else {
-            el.className = "theme-btn px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-400 hover:text-white text-[11px] transition";
+            el.className = "theme-btn px-2.5 py-1 text-[11px] transition";
           }
         }
       });
@@ -2607,7 +2602,7 @@
           statusText.innerText = `WhatsApp Mahiru aktif terhubung! (${userNum}) 💕`;
           qrWrapper.classList.add("hidden");
         } else {
-          badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold";
+          badge.className = "mood-pill text-[10px] px-2 py-0.5 rounded-full font-bold";
           badge.innerText = "Perlu Scan QR ⚠️";
           qrWrapper.classList.remove("hidden");
           statusText.innerText = "Scan QR di bawah pakai WhatsApp nomor Mahiru (Perangkat Tertaut):";
@@ -2702,7 +2697,7 @@
           badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold";
           badge.innerText = "Terhubung (Fonnte) ✅";
         } else {
-          badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold";
+          badge.className = "mood-pill text-[10px] px-2 py-0.5 rounded-full font-bold";
           badge.innerText = "Belum Terhubung (Fonnte) ⚠️";
         }
       } catch (e) {
@@ -2827,48 +2822,63 @@
     function switchView(view) {
       currentView = view;
       const tabTasks = document.getElementById("navTabTasks");
-      const tabChat = document.getElementById("navTabChat");
       const tabRemote = document.getElementById("navTabRemote");
       const tasksView = document.getElementById("tasksView");
-      const chatView = document.getElementById("chatView");
       const remoteView = document.getElementById("remoteView");
-
       const bTasks = document.getElementById("bottomNavTasks");
-      const bChat = document.getElementById("bottomNavChat");
       const bRemote = document.getElementById("bottomNavRemote");
 
-      const activeClass = "flex items-center gap-2 px-4 py-2 rounded-xl bg-white/[0.12] text-white font-bold text-xs sm:text-sm shadow-sm border border-white/[0.15] transition active:scale-95";
-      const inactiveClass = "flex items-center gap-2 px-4 py-2 rounded-xl text-neutral-400 hover:text-white hover:bg-white/[0.05] border border-transparent font-medium text-xs sm:text-sm transition active:scale-95";
+      const activeClass = "nav-view-tab is-active flex items-center gap-2 px-3.5 py-1.5 text-xs transition";
+      const inactiveClass = "nav-view-tab flex items-center gap-2 px-3.5 py-1.5 text-xs transition";
 
-      tasksView.classList.add("hidden");
-      chatView.classList.add("hidden");
+      if (tasksView) tasksView.classList.add("hidden");
       if (remoteView) remoteView.classList.add("hidden");
-
       if (tabTasks) tabTasks.className = inactiveClass;
-      if (tabChat) tabChat.className = inactiveClass;
       if (tabRemote) tabRemote.className = inactiveClass;
-
-      if (bTasks) bTasks.className = "flex flex-col items-center gap-1 text-rose-300/60 font-medium text-[11px] transition";
-      if (bChat) bChat.className = "flex flex-col items-center gap-1 text-rose-300/60 font-medium text-[11px] transition";
-      if (bRemote) bRemote.className = "flex flex-col items-center gap-1 text-rose-300/60 font-medium text-[11px] transition";
+      if (bTasks) bTasks.className = "flex flex-col items-center gap-1 text-neutral-400 text-[11px] transition";
+      if (bRemote) bRemote.className = "flex flex-col items-center gap-1 text-neutral-400 text-[11px] transition";
 
       if (view === 'tasks') {
-        tasksView.classList.remove("hidden");
+        if (tasksView) tasksView.classList.remove("hidden");
         if (tabTasks) tabTasks.className = activeClass;
-        if (bTasks) bTasks.className = "flex flex-col items-center gap-1 text-rose-400 font-bold text-[11px] transition";
-      } else if (view === 'chat') {
-        chatView.classList.remove("hidden");
-        if (tabChat) tabChat.className = activeClass;
-        if (bChat) bChat.className = "flex flex-col items-center gap-1 text-rose-400 font-bold text-[11px] transition";
-        loadChatHistory();
-        scrollChatToBottom();
-      } else if (view === 'remote') {
+        if (bTasks) bTasks.className = "flex flex-col items-center gap-1 text-amber-400 font-bold text-[11px] transition";
+      } else {
+        currentView = 'remote';
         if (remoteView) remoteView.classList.remove("hidden");
         if (tabRemote) tabRemote.className = activeClass;
         if (bRemote) bRemote.className = "flex flex-col items-center gap-1 text-amber-400 font-bold text-[11px] transition";
         loadLaptopStatus();
       }
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // v3: tab dalam Studio — Kontrol (semua panel lama) atau Chat
+    function switchStudioTab(tab) {
+      const view = document.getElementById("remoteView");
+      const pane = document.getElementById("studioChatPane");
+      const chat = document.getElementById("chatView");
+      const btnPanels = document.getElementById("studioTabPanels");
+      const btnChat = document.getElementById("studioTabChat");
+      if (!view || !pane) return;
+
+      view.querySelectorAll(":scope > *").forEach(el => {
+        if (el.id === "studioTabBar" || el.id === "studioChatPane") return;
+        el.classList.toggle("hidden", tab === "chat");
+      });
+
+      if (tab === "chat") {
+        pane.classList.remove("hidden");
+        if (chat) chat.classList.remove("hidden");
+        if (btnPanels) btnPanels.classList.remove("is-active");
+        if (btnChat) btnChat.classList.add("is-active");
+        loadChatHistory();
+        scrollChatToBottom();
+      } else {
+        pane.classList.add("hidden");
+        if (btnPanels) btnPanels.classList.add("is-active");
+        if (btnChat) btnChat.classList.remove("is-active");
+      }
+      if (window.lucide) lucide.createIcons();
     }
 
     async function loadChatHistory() {
@@ -4832,11 +4842,17 @@
     let voiceCallIsProcessing = false;
     let voiceCallMaxUtteranceTimer = null;
     let voiceCallBaselineNoise = 12;
+    // v3: sesi panggilan — epoch mencegah callback lama menghidupkan ulang panggilan
+    let voiceCallEpoch = 0;
+    let voiceCallAbort = null;
+    let voiceCallFinishTimer = null;
 
     async function startVoiceCall() {
       if (voiceCallActive) return;
       const modal = document.getElementById("voiceCallModal");
       if (!modal) return;
+      resetVoiceCallState();
+      voiceCallEpoch++;   // sesi baru: semua callback sesi lama otomatis diabaikan
       modal.classList.remove("hidden");
       
       const statusEl = document.getElementById("voiceCallStatus");
@@ -5049,6 +5065,7 @@
         voiceCallIsProcessing = false;
         return;
       }
+      const epoch = voiceCallEpoch;
       voiceCallIsProcessing = true;
 
       const statusEl = document.getElementById("voiceCallStatus");
@@ -5060,11 +5077,21 @@
       formData.append("audio", blob, "voice_call.webm");
 
       try {
+        voiceCallAbort = new AbortController();
         const res = await fetch("/api/voice_call", {
           method: "POST",
-          body: formData
+          body: formData,
+          signal: voiceCallAbort.signal
         });
+        if (!voiceCallActive || epoch !== voiceCallEpoch) {
+          console.log("[Voice Call] late response ignored");
+          return;
+        }
         const data = await res.json();
+        if (!voiceCallActive || epoch !== voiceCallEpoch) {
+          console.log("[Voice Call] late response ignored");
+          return;
+        }
         
         if (data.status) {
           if (data.user_text) {
@@ -5112,6 +5139,9 @@
     }
 
     async function playVoiceCallAudio(audioUrl) {
+      if (!voiceCallActive) return;             // v3: jangan putar audio sesi yang sudah ditutup
+      const epoch = voiceCallEpoch;
+      if (voiceCallFinishTimer) { clearTimeout(voiceCallFinishTimer); voiceCallFinishTimer = null; }
       voiceCallIsSpeaking = true;
       voiceCallIsProcessing = false;
 
@@ -5126,7 +5156,10 @@
       }
 
       const onFinished = () => {
-        setTimeout(() => {
+        if (!voiceCallActive || epoch !== voiceCallEpoch) return;   // v3: sesi sudah ditutup
+        voiceCallFinishTimer = setTimeout(() => {
+          voiceCallFinishTimer = null;
+          if (!voiceCallActive || epoch !== voiceCallEpoch) return;
           if (voiceCallMediaStream) {
             voiceCallMediaStream.getAudioTracks().forEach(t => t.enabled = true);
           }
@@ -5209,7 +5242,7 @@
           const barHeight = Math.max(4, (val / 255) * canvas.height);
           const y = (canvas.height - barHeight) / 2;
 
-          ctx.fillStyle = currentUiTheme === "cream" ? "#f43f5e" : "#fb7185";
+          ctx.fillStyle = currentUiTheme === "cream" ? "#B65A21" : "#D6833E";
           ctx.beginPath();
           ctx.roundRect(x, y, barWidth, barHeight, 4);
           ctx.fill();
@@ -5274,28 +5307,44 @@
     }
 
     function endVoiceCall() {
+      voiceCallEpoch++;                 // v3: batalkan semua callback sesi ini
       voiceCallActive = false;
       voiceCallIsProcessing = false;
       voiceCallIsSpeaking = false;
       const modal = document.getElementById("voiceCallModal");
       if (modal) modal.classList.add("hidden");
 
-      if (voiceCallTimerInterval) clearInterval(voiceCallTimerInterval);
-      if (voiceCallSilenceTimer) clearTimeout(voiceCallSilenceTimer);
-      if (voiceCallMaxUtteranceTimer) clearTimeout(voiceCallMaxUtteranceTimer);
-      if (voiceCallAnimFrame) cancelAnimationFrame(voiceCallAnimFrame);
+      try { if (voiceCallAbort) voiceCallAbort.abort(); } catch (e) {}
+      voiceCallAbort = null;
+      if (voiceCallFinishTimer) { clearTimeout(voiceCallFinishTimer); voiceCallFinishTimer = null; }
+
+      if (voiceCallTimerInterval) { clearInterval(voiceCallTimerInterval); voiceCallTimerInterval = null; }
+      if (voiceCallSilenceTimer) { clearTimeout(voiceCallSilenceTimer); voiceCallSilenceTimer = null; }
+      if (voiceCallMaxUtteranceTimer) { clearTimeout(voiceCallMaxUtteranceTimer); voiceCallMaxUtteranceTimer = null; }
+      if (voiceCallAnimFrame) { cancelAnimationFrame(voiceCallAnimFrame); voiceCallAnimFrame = null; }
+
+      const speakerEl = document.getElementById("voiceCallSpeaker");
+      if (speakerEl) {
+        speakerEl.onended = null;
+        speakerEl.onerror = null;
+        try { speakerEl.pause(); } catch (e) {}
+        speakerEl.removeAttribute("src");
+        try { speakerEl.load(); } catch (e) {}
+      }
+
+      if (voiceCallMediaRecorder) {
+        voiceCallMediaRecorder.ondataavailable = null;
+        voiceCallMediaRecorder.onstop = null;
+        try { if (voiceCallMediaRecorder.state !== "inactive") voiceCallMediaRecorder.stop(); } catch (e) {}
+        voiceCallMediaRecorder = null;
+      }
 
       if (voiceCallAudioSourceNode) {
         try { voiceCallAudioSourceNode.stop(); } catch(e){}
         voiceCallAudioSourceNode = null;
       }
-      const speakerEl = document.getElementById("voiceCallSpeaker");
-      if (speakerEl) {
-        speakerEl.pause();
-        speakerEl.src = "";
-      }
       if (voiceCallCurrentAudio) {
-        voiceCallCurrentAudio.pause();
+        try { voiceCallCurrentAudio.pause(); } catch (e) {}
         voiceCallCurrentAudio = null;
       }
       if (voiceCallMediaStream) {
@@ -5307,8 +5356,26 @@
         voiceCallAudioContext = null;
       }
 
-      showToast("Panggilan suara dengan Mahiru diakhiri 🌸");
+      resetVoiceCallState();
+      showToast("Panggilan suara dengan Mahiru diakhiri");
     }
+
+    // v3: state bersih total — tutup berarti tutup, buka berarti panggilan baru
+    function resetVoiceCallState() {
+      voiceCallAudioChunks = [];
+      voiceCallIsMuted = false;
+      voiceCallIsProcessing = false;
+      voiceCallIsSpeaking = false;
+      voiceCallAnalyser = null;
+      voiceCallCurrentAudio = null;
+      voiceCallAudioSourceNode = null;
+      const banner = document.getElementById("recordingBanner");
+      if (banner) banner.classList.add("hidden");
+      const bubble = document.getElementById("voiceCallUserBubble");
+      if (bubble) bubble.classList.add("hidden");
+    }
+
+    window.addEventListener("pagehide", () => { if (voiceCallActive) endVoiceCall(); });
 
     // Initialize
     
@@ -5334,7 +5401,7 @@
         body.classList.add("theme-dusk");
         if (icon) {
           icon.setAttribute("data-lucide", "moon");
-          icon.className = "w-4 h-4 text-pink-400";
+          icon.className = "w-4 h-4 text-amber-400";
         }
       }
       if (window.lucide) lucide.createIcons();
@@ -5343,7 +5410,7 @@
     function toggleTheme() {
       const nextTheme = currentUiTheme === "cream" ? "dusk" : "cream";
       applyTheme(nextTheme);
-      showToast(nextTheme === "cream" ? "🌸 Tema Mahiru Tenshi (Cozy Cream) Aktif!" : "🌙 Tema Twilight (Dusk) Aktif!");
+      showToast(nextTheme === "cream" ? "☕ Tema Warm Oat (Terang) Aktif" : "🌙 Tema Roasted Dusk (Gelap) Aktif");
     }
 
     window.addEventListener("DOMContentLoaded", () => {
